@@ -22,4 +22,4 @@ See [ARTWORK.json](ARTWORK.json) for file-level credit, source checksums, modifi
 
 Algorithm references: [OpenCV thresholding](https://github.com/opencv/opencv/blob/5.1.0/doc/py_tutorials/py_imgproc/py_thresholding/py_thresholding.markdown) and [pencilSketch](https://github.com/opencv/opencv/blob/5.1.0/modules/photo/include/opencv2/photo.hpp). Manual control uses Qt Widgets layouts and [pressed/released signals](https://doc.qt.io/qt-6/qabstractbutton.html). Deployment uses [Qt's CMake deployment API](https://doc.qt.io/qt-6/qt-generate-deploy-app-script.html) and the official linuxdeploy Qt plugin.
 
-Build-only tools (Python, CMake, Ninja, 7-Zip, linuxdeploy) are not installed in application packages. Download URLs and SHA-256 values are recorded in dependencies.lock.json, Python build packages in tools/requirements-build.txt, and GitHub Action commit IDs in .github/workflows/build.yml.
+The [dependency lockfile](../dependencies.lock.json) records native tool downloads and SHA-256 hashes. The [build workflow](../.github/workflows/build.yml) pins Python and GitHub Actions. Build tools are separate from the application packages.

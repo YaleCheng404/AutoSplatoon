@@ -12,5 +12,12 @@
     }
   ],
   "buildPresets": [{ "name": "release", "configurePreset": "release" }],
-  "testPresets": [{ "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } }]
+  "testPresets": [
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    }
+  ]
 }

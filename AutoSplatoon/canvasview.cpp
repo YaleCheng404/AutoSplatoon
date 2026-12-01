@@ -62,7 +62,7 @@ void CanvasView::setImage(const QImage& image)
 }
 void CanvasView::resetComposition()
 {
-    if (!item || original.isNull()) return;
+    if (!item) return;
     double scale = std::min(320. / original.width(), 120. / original.height());
     item->setScale(scale);
     item->setPos((320 - original.width() * scale) / 2, (120 - original.height() * scale) / 2);
@@ -73,7 +73,7 @@ QImage CanvasView::composition() const
 {
     QImage canvas(1280, 480, QImage::Format_RGB32);
     canvas.fill(Qt::white);
-    if (item && !original.isNull()) {
+    if (item) {
         QPainter painter(&canvas);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         painter.scale(4, 4);

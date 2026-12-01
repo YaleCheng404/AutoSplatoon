@@ -1,19 +1,17 @@
 # Build and release
 
-The project uses C++17, CMake, Ninja, and Python 3.15. See the [dependency lockfile](../dependencies.lock.json) for versions and SHA-256 hashes and the [build requirements](../tools/requirements-build.txt) for the Ninja version.
+The project uses C++17, CMake, Ninja, and Python 3.15. See the [dependency lockfile](../dependencies.lock.json) for versions and SHA-256 hashes.
 
 <a name="本地构建"></a>
 
 ## Local build
 
-Install Python 3.15.2, then follow this Windows x64 example. The SDK installer verifies the archives against the lockfile and installs Qt and CMake in versioned directories under `.deps`.
+Install Python 3.15.2, then follow this Windows x64 example. The installer verifies and extracts the official Qt, CMake, and Ninja archives into versioned directories under `.deps`.
 
 ```powershell
-python -m venv .deps/venv
-.deps/venv/Scripts/python -m pip install -r tools/requirements-build.txt
-$buildTools = .deps/venv/Scripts/python tools/install_qt.py --platform windows-amd64 |
-    Where-Object { $_ -match '^(QT_ROOT|CMAKE_BIN)=' } | Out-String | ConvertFrom-StringData
-$env:PATH = "$($buildTools.CMAKE_BIN);$PWD/.deps/venv/Scripts;$PWD/.deps/compiler/mingw64/bin;$($buildTools.QT_ROOT)/bin;$env:PATH"
+$buildTools = python tools/install_qt.py --platform windows-amd64 |
+    Where-Object { $_ -match '^(QT_ROOT|CMAKE_BIN|NINJA_BIN)=' } | Out-String | ConvertFrom-StringData
+$env:PATH = "$($buildTools.CMAKE_BIN);$($buildTools.NINJA_BIN);$PWD/.deps/compiler/mingw64/bin;$($buildTools.QT_ROOT)/bin;$env:PATH"
 python tools/fetch_assets.py --platform windows-amd64 --output build/release/assets
 cmake --preset release --fresh -DCMAKE_PREFIX_PATH="$($buildTools.QT_ROOT)" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
 cmake --build --preset release --parallel 3
@@ -21,11 +19,11 @@ windeployqt --release --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-co
 New-Item -ItemType Directory -Force build/test-temp | Out-Null
 $env:TEMP = (Resolve-Path build/test-temp).Path
 $env:TMP = $env:TEMP
-ctest --preset release --no-tests=error
+ctest --preset release
 cpack --config build/release/CPackConfig.cmake -B dist
 ```
 
-On macOS, use `macos-arm64` with Xcode and Apple Clang. Configure with `-DCMAKE_OSX_ARCHITECTURES=arm64`. The minimum macOS version is 14.4. On Linux, use `linux-amd64` with GCC. The build baseline is Ubuntu 22.04. Add `CMAKE_BIN`, the virtual environment's `bin`, and Qt's `bin` to PATH. Omit the Windows compiler flags and the windeployqt step. See the [build workflow](../.github/workflows/build.yml) for Linux system libraries. Run `python tools/package_linux.py --qt "$QT_ROOT"` to build the AppImage and directory archive.
+On macOS, use `macos-arm64` with Xcode and Apple Clang. Configure with `-DCMAKE_OSX_ARCHITECTURES=arm64`. The minimum macOS version is 14.4. On Linux, use `linux-amd64` with GCC. The build baseline is Ubuntu 22.04. On both platforms, add `CMAKE_BIN`, `NINJA_BIN`, and `QT_ROOT/bin` to PATH and skip the Windows compiler flags and windeployqt. See the [build workflow](../.github/workflows/build.yml) for Linux system libraries. Run `python tools/package_linux.py --qt "$QT_ROOT"` to build the AppImage and directory archive.
 
 OpenCV is built statically with core, imgproc, photo, geometry and flann. The Windows build uses the Qt SDK's matching MinGW 15.1.0 toolchain. See [Qt 6.12 tool versions](https://wiki.qt.io/Qt_6.12_Tools_and_Versions).
 

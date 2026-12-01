@@ -30,15 +30,15 @@ All four image presets are checked for the expected size and black-and-white out
 
 Connection tests check disabled controls while connecting, duplicate clicks, and cleanup of pending handshakes and old HID state after disconnect or failure. Simulated flashing covers success, unsupported chip, write failure, and cancellation.
 
-The core suite runs in separate English and Simplified Chinese processes. It checks language selection and fallback, the first-run guide, and that changing the preference leaves the current session and image intact. CI runs the suite at 100%, 125%, 150%, 200%, 250%, and 300% display scaling. See [GitHub Actions](https://github.com/YaleCheng404/AutoSplatoon/actions/workflows/build.yml).
+The core suite checks language selection and fallback, the first-run guide, and that changing the language preference preserves the current session. CI runs both languages at 100%, 125%, 150%, 200%, 250%, and 300% display scaling. See [GitHub Actions](https://github.com/YaleCheng404/AutoSplatoon/actions/workflows/build.yml).
 
 <a name="发行包检查"></a>
 
 ## Package checks
 
-After extracting or mounting a package, run `tools/verify_package.py` to check the firmware SHA-256, esptool version, plugins, and documentation, including the Chinese user guides. Use `tools/check_gui.py` to run startup checks with SDK search paths removed. Linux CI also checks X11, Wayland, and startup in Ubuntu and Debian containers.
+Run `tools/verify_package.py` on the extracted or mounted package to check the firmware SHA-256, esptool version, plugins, and documentation. Run `tools/check_gui.py` for startup with SDK paths removed. Linux CI also checks X11, Wayland, and startup in Ubuntu and Debian containers.
 
-`AutoSplatoon --smoke-test` processes a test image and exits. Set `AUTOSPLATOON_SMOKE_OUTPUT` to an existing directory to save the window screenshot, 320 × 120 image, language, and drawing plan checksum. The app runs offline.
+`AutoSplatoon --smoke-test` processes a test image and exits. Set `AUTOSPLATOON_SMOKE_OUTPUT` to an existing directory to save the screenshot, 320 × 120 image, language, and drawing plan checksum.
 
 <a name="图像与界面检查"></a>
 

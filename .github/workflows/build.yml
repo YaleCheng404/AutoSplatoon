@@ -30,18 +30,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.15.2'
-      - name: Ninja
-        run: python -m pip install -r tools/requirements-build.txt
       - name: Linux system libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 libxcb-xfixes0 libxcb-randr0 libxcb-sync1 libxcb-xkb1 libxcb-glx0 libxcb-util1 libxcomposite1 libxcursor1 libxi6 libxrender1 libsm6 libice6 libwayland-client0 libwayland-cursor0 libwayland-egl1 libegl1 libfontconfig1 xvfb xauth weston
-      - name: Pinned Qt SDK and CMake
+      - name: Pinned Qt SDK and build tools
         run: |
           python tools/install_qt.py --platform ${{ matrix.platform }} | tee build-tools.log
           grep '^QT_ROOT=' build-tools.log >> "$GITHUB_ENV"
-          sed -n -e 's|^QT_ROOT=\(.*\)$|\1/bin|p' -e 's/^CMAKE_BIN=//p' build-tools.log >> "$GITHUB_PATH"
+          sed -n -e 's|^QT_ROOT=\(.*\)$|\1/bin|p' -e 's/^CMAKE_BIN=//p' -e 's/^NINJA_BIN=//p' build-tools.log >> "$GITHUB_PATH"
           if [ "${{ runner.os }}" = Windows ]; then echo "$GITHUB_WORKSPACE/.deps/compiler/mingw64/bin" >> "$GITHUB_PATH"; fi
           if [ "${{ runner.os }}" = Linux ]; then sed -n 's|^QT_ROOT=\(.*\)$|LD_LIBRARY_PATH=\1/lib|p' build-tools.log >> "$GITHUB_ENV"; fi
       - name: Bundled esptool
@@ -49,6 +47,7 @@ jobs:
       - name: Configure
         run: |
           for tool in cmake ctest cpack; do "$tool" --version; done
+          ninja --version
           qt_version=$(python -c 'import json; print(json.load(open("dependencies.lock.json"))["qt"]["version"])')
           for tool in lupdate lrelease; do
             version=$("$QT_ROOT/bin/$tool" -version)
@@ -69,7 +68,7 @@ jobs:
             windeployqt --release --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler --skip-plugin-types generic,networkinformation,tls --include-plugins qoffscreen build/release/autosplatoon_tests.exe
           fi
           for scale in 1 1.25 1.5 2 2.5 3; do
-            AUTOSPLATOON_QA_OUTPUT="$PWD/build/qa/scale-$scale" QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=$scale ctest --preset release --no-tests=error
+            AUTOSPLATOON_QA_OUTPUT="$PWD/build/qa/scale-$scale" QT_SCALE_FACTOR=$scale ctest --preset release
           done
       - name: Package Windows / macOS
         if: runner.os != 'Linux'

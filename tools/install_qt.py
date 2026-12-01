@@ -1,4 +1,4 @@
-"""Install the pinned Qt SDK, compiler, CMake and 7-Zip."""
+"""Install the pinned SDK and native build tools."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -30,6 +30,25 @@ def install_cmake(cmake, platform, cache):
     return cmake_bin
 
 
+def install_ninja(ninja, platform, cache):
+    directory = ROOT / ".deps" / "ninja" / ninja["version"] / platform
+    executable = directory / ("ninja.exe" if platform == "windows-amd64" else "ninja")
+    if not executable.is_file():
+        asset = ninja["assets"][platform]
+        archive = cache / asset["name"]
+        download(asset["url"], archive, asset["sha256"])
+        directory.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=directory) as staging:
+            shutil.unpack_archive(archive, staging)
+            binary = Path(staging) / executable.name
+            binary.chmod(0o755)
+            binary.replace(executable)
+    version = subprocess.check_output([executable, "--version"], text=True).strip()
+    if version != ninja["version"]:
+        raise RuntimeError(f"Unexpected Ninja version in {directory}: {version}")
+    return directory
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--platform", required=True, choices=["windows-amd64", "macos-arm64", "linux-amd64"])
@@ -41,6 +60,7 @@ def main():
     assets = lock["qt"]["sdk"][args.platform]
     cache = ROOT / ".deps" / "downloads" / args.platform
     cmake_bin = install_cmake(lock["build"]["cmake"], args.platform, cache)
+    ninja_bin = install_ninja(lock["build"]["ninja"], args.platform, cache)
 
     extractor = lock["build"]["sevenzip"]["assets"][args.platform]
     archive = cache / extractor["name"]
@@ -93,6 +113,7 @@ def main():
                 shutil.copy2(library, prefix / "bin" / library.name)
     print("QT_ROOT=" + prefix.as_posix(), flush=True)
     print("CMAKE_BIN=" + cmake_bin.as_posix(), flush=True)
+    print("NINJA_BIN=" + ninja_bin.as_posix(), flush=True)
 
 
 if __name__ == "__main__":

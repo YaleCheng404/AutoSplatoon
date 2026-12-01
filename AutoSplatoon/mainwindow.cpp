@@ -216,7 +216,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     auto* samples = imports->addMenu(tr("示例素材"));
     importButton->setMenu(imports);
     exportButton = button(tr("导出 PNG"), "exportButton");
-    auto* help = button(tr("使用指南"), "guideButton");
+    guideButton = button(tr("使用指南"), "guideButton");
     theme = new QComboBox;
     theme->setObjectName("theme");
     theme->setAccessibleName(tr("界面主题"));
@@ -248,7 +248,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
         pending->setVisible(preference != startupPreference);
     });
     toolbar->addWidget(importButton);
-    toolbar->addWidget(exportButton); toolbar->addWidget(help); toolbar->addWidget(reduceMotion);
+    toolbar->addWidget(exportButton); toolbar->addWidget(guideButton); toolbar->addWidget(reduceMotion);
     auto* preferences = new QWidget;
     auto* preferenceRow = new QHBoxLayout(preferences);
     preferenceRow->setContentsMargins(0, 0, 0, 0);
@@ -274,7 +274,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     workspace->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
     workspace->setMinimumHeight(180);
     canvasPaneLayout->addWidget(workspace, 1);
-    gallery = new ArtPanel(ArtPanel::Surface::Gallery);
+    auto* gallery = new ArtPanel(ArtPanel::Surface::Gallery);
     gallery->setObjectName("sampleGallery");
     auto* galleryLayout = new QVBoxLayout(gallery);
     galleryLayout->setContentsMargins(20, 16, 20, 16);
@@ -304,8 +304,8 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
         tile->setIcon(QPixmap::fromImage(sample.image));
         tile->setToolTip(sample.description + "\n" + sample.credit);
         tile->setAccessibleDescription(sample.description);
-        tile->setEnabled(!sample.image.isNull());
-        connect(tile, &QToolButton::clicked, this, [this, index] { loadSample(index); });
+        tile->setEnabled(action->isEnabled());
+        connect(tile, &QToolButton::clicked, action, &QAction::trigger);
         auto* column = new QVBoxLayout;
         column->setSpacing(4);
         column->addWidget(tile);
@@ -544,7 +544,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
         const auto filename = QFileDialog::getSaveFileName(this, tr("导出最终效果"), "drawing.png", "PNG (*.png)");
         if (!filename.isEmpty() && !output.save(filename, "PNG")) QMessageBox::warning(this, tr("导出失败"), tr("无法写入图片。"));
     });
-    connect(help, &QPushButton::clicked, this, &AutoSplatoon::showGuide);
+    connect(guideButton, &QPushButton::clicked, this, &AutoSplatoon::showGuide);
     connect(theme, &QComboBox::currentIndexChanged, this, [this] {
         QSettings().setValue("theme", theme->currentIndex()); applyTheme();
     });
@@ -681,8 +681,7 @@ void AutoSplatoon::loadImage(const QImage& image)
     UiMotion::instance().cancel(resultView->viewport());
     resultView->setImage({});
     output = {};
-    const bool firstImage = !hasImage;
-    hasImage = true;
+    const bool firstImage = workspace->currentWidget() != tabs;
     workspace->setCurrentWidget(tabs);
     if (firstImage) UiMotion::instance().reveal(tabs->currentWidget(), 150, 0, .68);
     compositionView->setImage(image);
@@ -690,7 +689,7 @@ void AutoSplatoon::loadImage(const QImage& image)
 }
 void AutoSplatoon::requestProcessing()
 {
-    if (!hasImage || player.isRunning()) return;
+    if (workspace->currentWidget() != tabs || player.isRunning()) return;
     ++generation;
     processing = true;
     completion->hide();
@@ -701,7 +700,7 @@ void AutoSplatoon::requestProcessing()
 }
 void AutoSplatoon::runProcessing()
 {
-    if (worker.isRunning() || !hasImage) return;
+    if (worker.isRunning() || workspace->currentWidget() != tabs) return;
     workingGeneration = generation;
     ProcessOptions options{ImagePreset(preset->currentIndex()), detail->value(), denoise->value(), thickness->value(), threshold->value(), inverse->isChecked()};
     const QImage image = compositionView->composition();
@@ -737,7 +736,7 @@ void AutoSplatoon::updateButtons()
     compositionView->setEnabled(!running);
     importButton->setEnabled(!running);
     theme->setEnabled(!running);
-    findChild<QPushButton*>("guideButton")->setEnabled(!running);
+    guideButton->setEnabled(!running);
     exportButton->setEnabled(!processing && !output.isNull());
     connectButton->setText(connecting ? tr("连接中…") : serial.isReady() ? tr("断开连接") : tr("连接"));
     connectButton->setEnabled(!running && !connecting && ports->count());

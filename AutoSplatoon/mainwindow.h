@@ -41,9 +41,9 @@ private:
     QSpinBox *detail, *denoise, *thickness, *threshold, *interval, *startRow, *startColumn;
     QCheckBox *inverse, *saveWhenFinished;
     QPushButton *connectButton, *refreshButton, *flashButton, *startButton, *pauseButton, *stopButton, *manualButton, *exportButton;
+    QPushButton* guideButton;
     QToolButton* importButton;
     QLabel *pixelCount, *estimate, *actionCount, *state, *connectionState, *elapsed, *completion;
-    QWidget* gallery;
     QStackedWidget* workspace;
     QTabWidget* tabs;
     QProgressBar* progress;
@@ -57,5 +57,5 @@ private:
     QImage output;
     DrawPlan plan;
     quint64 generation = 0, workingGeneration = 0;
-    bool hasImage = false, processing = false;
+    bool processing = false;
 };
