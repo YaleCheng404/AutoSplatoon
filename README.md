@@ -12,7 +12,7 @@ AutoSplatoon turns images into **320 × 120 black-and-white Splatoon plaza posts
 
 ## Download
 
-Get the latest packages from [GitHub Releases](https://github.com/YaleCheng404/AutoSplatoon/releases/latest). The links below are for **v1.1.0**.
+**v1.1.0** · [GitHub Releases](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
 
 | Platform | GitHub download | Requirements |
 | --- | --- | --- |

@@ -63,20 +63,22 @@ void CanvasView::setImage(const QImage& image)
 void CanvasView::resetComposition()
 {
     if (!item) return;
-    double scale = std::min(320. / original.width(), 120. / original.height());
+    const QRectF bounds = scene.sceneRect();
+    const qreal scale = std::min(bounds.width() / original.width(), bounds.height() / original.height());
     item->setScale(scale);
-    item->setPos((320 - original.width() * scale) / 2, (120 - original.height() * scale) / 2);
-    fitInView(scene.sceneRect().adjusted(-7, -7, 7, 7), Qt::KeepAspectRatio);
+    item->setPos(bounds.center() - QPointF(original.width(), original.height()) * (scale / 2));
+    fitInView(bounds.adjusted(-7, -7, 7, 7), Qt::KeepAspectRatio);
     if (editable) emit compositionChanged();
 }
 QImage CanvasView::composition() const
 {
-    QImage canvas(1280, 480, QImage::Format_RGB32);
+    constexpr int renderScale = 4;
+    QImage canvas(scene.sceneRect().size().toSize() * renderScale, QImage::Format_RGB32);
     canvas.fill(Qt::white);
     if (item) {
         QPainter painter(&canvas);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.scale(4, 4);
+        painter.scale(renderScale, renderScale);
         painter.setTransform(item->sceneTransform(), true);
         painter.drawImage(QPointF(0, 0), original);
     }

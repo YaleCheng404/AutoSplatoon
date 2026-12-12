@@ -8,6 +8,13 @@ permissions:
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: false
+env:
+  LINUX_QT_RUNTIME_PACKAGES: >-
+    libegl1 libfontconfig1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4
+    libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-shape0
+    libxcb-xfixes0 libxcb-randr0 libxcb-sync1 libxcb-xkb1 libxcb-glx0 libxcb-util1
+    libxcomposite1 libxcursor1 libxi6 libxrender1 libsm6 libice6
+    libwayland-client0 libwayland-cursor0 libwayland-egl1
 jobs:
   build:
     timeout-minutes: 90
@@ -29,12 +36,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: '3.15.2'
+          python-version: '3.15.3'
       - name: Linux system libraries
         if: runner.os == 'Linux'
         run: |
+          read -r -a runtime_packages <<< "$LINUX_QT_RUNTIME_PACKAGES"
           sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 libxcb-xfixes0 libxcb-randr0 libxcb-sync1 libxcb-xkb1 libxcb-glx0 libxcb-util1 libxcomposite1 libxcursor1 libxi6 libxrender1 libsm6 libice6 libwayland-client0 libwayland-cursor0 libwayland-egl1 libegl1 libfontconfig1 xvfb xauth weston
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y \
+            libgl1-mesa-dev libxkbcommon-dev xvfb xauth weston "${runtime_packages[@]}"
       - name: Pinned Qt SDK and build tools
         run: |
           python tools/install_qt.py --platform ${{ matrix.platform }} | tee build-tools.log
@@ -141,7 +150,13 @@ jobs:
         run: |
           mkdir app
           tar -xzf package/AutoSplatoon-linux-x64.tar.gz -C app
-          docker run --rm -v "$PWD/app:/app:ro" ${{ matrix.image }} sh -c 'apt-get update && apt-get install -y libgl1 libopengl0 libegl1 libfontconfig1 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 libxcb-xfixes0 libxcb-randr0 libxcb-sync1 libxcb-xkb1 libxcb-glx0 libxcb-util1 libxcomposite1 libxcursor1 libxi6 libxrender1 libsm6 libice6 libwayland-client0 libwayland-cursor0 libwayland-egl1 && QT_QPA_PLATFORM=offscreen /app/AutoSplatoon/AppRun --smoke-test && /app/AutoSplatoon/usr/bin/tools/esptool version'
+          read -r -a runtime_packages <<< "$LINUX_QT_RUNTIME_PACKAGES"
+          docker run --rm -v "$PWD/app:/app:ro" ${{ matrix.image }} sh -ec '
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o APT::Update::Error-Mode=any update
+            apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y "$@"
+            QT_QPA_PLATFORM=offscreen /app/AutoSplatoon/AppRun --smoke-test
+            /app/AutoSplatoon/usr/bin/tools/esptool version
+          ' sh libgl1 libopengl0 libxkbcommon0 "${runtime_packages[@]}"
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, linux-portability]

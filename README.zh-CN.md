@@ -10,8 +10,6 @@ AutoSplatoon 先把图片处理成 **320×120 黑白画布**，再通过 ESP32 �
 
 ## 国内下载优先使用代理
 
-下表通过 [github.sukii.net](https://github.sukii.net/) 提供 **v1.1.0** 下载。
-
 | 系统 | 国内代理下载 · v1.1.0 | 使用条件 |
 | --- | --- | --- |
 | Windows | [ZIP 下载](https://github.sukii.net/https://github.com/YaleCheng404/AutoSplatoon/releases/download/v1.1.0/AutoSplatoon-1.1.0-Windows-AMD64.zip) | Windows 10/11 x64，完整解压后运行 |
@@ -20,9 +18,7 @@ AutoSplatoon 先把图片处理成 **320×120 黑白画布**，再通过 ESP32 �
 
 [下载 SHA-256 校验清单](https://github.sukii.net/https://github.com/YaleCheng404/AutoSplatoon/releases/download/v1.1.0/SHA256SUMS.txt) · [GitHub 官方下载与版本记录](https://github.com/YaleCheng404/AutoSplatoon/releases/latest) · [v1.1.0 更新说明（英文）](docs/release-notes/v1.1.0.md)
 
-也可以在代理首页粘贴包含 `releases/download/` 的具体文件地址，或通过 GitHub 官方发行页下载。
-
-发行包包含 Qt 运行库、图片插件、esptool 和 UARTSwitchCon 1.2 固件，**解压后即可运行**。升级时完整解压新包。
+发行包包含 Qt 运行库、图片插件、esptool 和 UARTSwitchCon 1.2 固件。Windows 和 Linux 目录包升级时请完整解压新包。
 
 Linux 上没有 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon-*.AppImage`，也可使用目录包中的 `AppRun`。
 

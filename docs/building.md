@@ -6,7 +6,7 @@ The project uses C++17, CMake, Ninja, and Python 3.15. See the [dependency lockf
 
 ## Local build
 
-Install Python 3.15.2, then follow this Windows x64 example. The installer verifies and extracts the official Qt, CMake, and Ninja archives into versioned directories under `.deps`.
+Install [Python 3.15.3](https://www.python.org/downloads/release/python-3153/). On Windows x64, run the commands below to install Qt, CMake, and Ninja under `.deps`, then build, test, and package the app.
 
 ```powershell
 $buildTools = python tools/install_qt.py --platform windows-amd64 |
@@ -39,7 +39,7 @@ Build with `cmake --build --preset release --target autosplatoon_examples`. With
 
 ## Validation
 
-Follow the [validation instructions](validation.md) with the extracted or mounted packages. Linux uses the official linuxdeploy Qt plugin to deploy the offscreen, Wayland, and SVG plugins.
+Follow the [validation instructions](validation.md) with the extracted or mounted packages.
 
 <a name="发布"></a>
 
