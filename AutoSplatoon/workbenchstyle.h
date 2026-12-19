@@ -5,12 +5,10 @@
 #include <QPixmap>
 #include <functional>
 
-class QLabel;
 class QVariantAnimation;
 
 namespace WorkbenchStyle {
 void apply(bool dark);
-bool highContrast();
 QPixmap artwork(const QString& name, QSize size, qreal dpr = 1);
 QWidget* dialogHeading(const QString& title, const QString& caption, const QString& art);
 }

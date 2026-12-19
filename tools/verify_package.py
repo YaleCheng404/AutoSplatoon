@@ -1,11 +1,11 @@
 """Verify a packaged application, plugins, firmware and bundled esptool."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import subprocess
 import os
 import ctypes
+from fetch_assets import file_sha256
 
 parser = argparse.ArgumentParser()
 parser.add_argument("directory", type=Path)
@@ -25,7 +25,7 @@ else:
     resources = root
 lock = json.loads((resources / "dependencies.lock.json").read_text())
 firmware = resources / "firmware" / "PRO-UART0.bin"
-assert hashlib.sha256(firmware.read_bytes()).hexdigest() == lock["firmware"]["sha256"]
+assert file_sha256(firmware) == lock["firmware"]["sha256"]
 assert executable.is_file()
 plugins = root / "AutoSplatoon.app" / "Contents" / "PlugIns" if args.platform == "macos-arm64" else root
 assert any(plugins.rglob("*qoffscreen*")), "Missing offscreen platform plugin"

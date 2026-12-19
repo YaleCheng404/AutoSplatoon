@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
-import tarfile
 from tempfile import TemporaryDirectory
 from fetch_assets import ROOT, download
 
@@ -67,14 +66,14 @@ def main():
     download(extractor["url"], archive, extractor["sha256"])
     if args.platform == "windows-amd64":
         sevenzip = archive.resolve()
+        links = []
     else:
         directory = ROOT / ".deps" / "7zip"
-        directory.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(archive) as bundle:
-            bundle.extractall(directory, filter="data")
+        shutil.unpack_archive(archive, directory, filter="data")
         sevenzip = directory / "7zz"
         sevenzip.chmod(0o755)
-    sevenzip = str(sevenzip)
+        # Qt framework and .so symlinks can point to other symlinks.
+        links = ["-snld20"]
 
     def fetch(asset):
         path = cache / f"qt-{qt_version}" / asset["name"]
@@ -85,28 +84,25 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=3) as executor:
         for archive in executor.map(fetch, assets):
-            # Verified Qt SDKs contain framework / .so symlinks pointing to other symlinks.
-            links = ["-snld20"] if args.platform != "windows-amd64" else []
             subprocess.run([sevenzip, "x", "-y", *links, archive, f"-o{output}"], check=True, stdout=subprocess.DEVNULL)
     platform_folder = {"windows-amd64": "mingw_64", "macos-arm64": "macos", "linux-amd64": "gcc_64"}[args.platform]
-    prefix = output
-    if not (prefix / "lib" / "cmake" / "Qt6" / "Qt6Config.cmake").is_file():
-        prefix = output / qt_version / platform_folder
-    if not (prefix / "lib" / "cmake" / "Qt6" / "Qt6Config.cmake").is_file():
+    qt_config = "lib/cmake/Qt6/Qt6Config.cmake"
+    prefix = output if (output / qt_config).is_file() else output / qt_version / platform_folder
+    if not (prefix / qt_config).is_file():
         raise RuntimeError(f"Missing SDK configuration: {prefix}")
     (prefix / "bin" / "qt.conf").write_text("[Paths]\nPrefix=..\n")
     if args.platform == "linux-amd64":
         # The official ICU archive is flat; Qt's shared libraries need it in lib/.
         for library in prefix.glob("libicu*.so*"):
             shutil.copy2(library, prefix / "lib" / library.name)
-    if args.platform == "windows-amd64":
+    elif args.platform == "windows-amd64":
         # Runtime archives use a flat layout, while deployment tools expect bin/.
         for library in prefix.glob("*.dll"):
             shutil.copy2(library, prefix / "bin" / library.name)
         compiler = lock["build"]["mingw_asset"]
         archive = cache / compiler["name"]
         download(compiler["url"], archive, compiler["sha256"])
-        subprocess.run([sevenzip, "x", "-y", str(archive), f"-o{(ROOT / '.deps' / 'compiler').resolve()}"], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([sevenzip, "x", "-y", archive, f"-o{(ROOT / '.deps' / 'compiler').resolve()}"], check=True, stdout=subprocess.DEVNULL)
         compiler_root = ROOT / ".deps" / "compiler" / "mingw64"
         for library in compiler_root.joinpath("bin").glob("*.dll"):
             if library.name in {"libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll"}:

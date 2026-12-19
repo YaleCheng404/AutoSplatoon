@@ -1,7 +1,5 @@
 # Validation and test procedures
 
-Software tests cover serial and flashing error paths. Board reset, console pairing, and controller response require hardware tests.
-
 <a name="已完成的连接恢复实测"></a>
 
 ## Measured connection recovery
@@ -46,9 +44,9 @@ Run `tools/verify_package.py` on the extracted or mounted package to check the f
 
 Set `AUTOSPLATOON_QA_OUTPUT` to save core test artifacts, including preset, photo, and binary outputs. Use them to compare pixels across dependency or algorithm changes.
 
-Packaged GUI checks cover 18 resolution and scale combinations per language. Both languages must render their own labels and produce the same image and drawing plan. On real desktops, check 1080p, 2K, 4K, and movement between monitors. Controls must remain reachable by scrolling in small windows. Check X11 and Wayland separately.
+Packaged GUI checks cover 18 resolution and scale combinations per language. Both languages must render their own labels and produce the same image and drawing plan. On real desktops, check 1080p, 2K, 4K, and movement between monitors. In a small window, check that scrolling exposes every control and the task strip stays at the bottom.
 
-The [example generator](building.md#generate-example-images) compares the workbench and processor results for all three samples and four presets. It verifies 320 × 120 binary output and records [source and output hashes](images/examples/examples.json). Check that the task strip stays at the bottom while scrolling the canvas and inspector.
+The [example generator](building.md#generate-example-images) compares the workbench and processor results for all three samples and four presets. It verifies 320 × 120 binary output and records [source and output hashes](images/examples/examples.json).
 
 <a name="实机复测顺序"></a>
 

@@ -80,7 +80,7 @@ FlashDialog::FlashDialog(const QString& name, QWidget* parent, const QString& ex
     connect(&process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) finish(false, tr("无法启动 esptool：%1").arg(process.errorString()));
     });
-    connect(&process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+    connect(&process, &QProcess::finished, this,
         [this](int code, QProcess::ExitStatus status) {
             appendOutput();
             if (!active) { start->setEnabled(true); return; }

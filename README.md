@@ -34,7 +34,7 @@ Start with Squid Party, Ink Party, or Controller Lines from the sample gallery. 
 
 In **Composition**, drag the image to position it and scroll to zoom. Transparent areas are composited onto white. The bordered canvas is the area used for export and drawing. The inspector contains the image preset, ESP32 connection, and drawing controls. Choose a light, dark, or system theme, and use **Reduce motion** to disable decorative animations.
 
-In a build from the current source, use **Language / 语言** in the top bar to select **System default**, **简体中文**, or **English**. The app saves the preference and applies it on your next launch. With **System default**, a Chinese system uses Simplified Chinese and other systems use English.
+In source builds, **Language / 语言** switches between **System default**, **简体中文**, and **English** on the next launch. **System default** uses Simplified Chinese on Chinese systems and English elsewhere.
 
 ![AutoSplatoon workbench in English with the Squid Party preview and image settings](docs/images/examples/en/workbench-light.png)
 

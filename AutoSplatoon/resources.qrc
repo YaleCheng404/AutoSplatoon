@@ -1,11 +1,11 @@
 <RCC>
   <qresource prefix="/firmware"><file alias="PRO-UART0.bin">../firmware/PRO-UART0.bin</file></qresource>
   <qresource prefix="/icons">
-    <file alias="app.svg">app.svg</file>
-    <file alias="chevron-up.svg">chevron-up.svg</file>
-    <file alias="chevron-down.svg">chevron-down.svg</file>
-    <file alias="chevron-light.svg">chevron-light.svg</file>
-    <file alias="checkmark.svg">checkmark.svg</file>
+    <file>app.svg</file>
+    <file>chevron-up.svg</file>
+    <file>chevron-down.svg</file>
+    <file>chevron-light.svg</file>
+    <file>checkmark.svg</file>
   </qresource>
   <qresource prefix="/art">
     <file alias="ink-splash.svg">art/ink-splash.svg</file>

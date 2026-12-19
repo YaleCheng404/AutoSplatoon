@@ -1,12 +1,12 @@
 # Build and release
 
-The project uses C++17, CMake, Ninja, and Python 3.15. See the [dependency lockfile](../dependencies.lock.json) for versions and SHA-256 hashes.
+C++17 builds use CMake and Ninja. See the [dependency lockfile](../dependencies.lock.json) for tool versions and SHA-256 hashes.
 
 <a name="本地构建"></a>
 
 ## Local build
 
-Install [Python 3.15.3](https://www.python.org/downloads/release/python-3153/). On Windows x64, run the commands below to install Qt, CMake, and Ninja under `.deps`, then build, test, and package the app.
+Install [Python 3.15.3](https://www.python.org/downloads/release/python-3153/). On Windows x64, run the installer to put Qt, CMake, and Ninja under `.deps`.
 
 ```powershell
 $buildTools = python tools/install_qt.py --platform windows-amd64 |

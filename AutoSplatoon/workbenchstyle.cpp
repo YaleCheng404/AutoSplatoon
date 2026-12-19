@@ -17,7 +17,7 @@
 #include <QVBoxLayout>
 
 namespace WorkbenchStyle {
-bool highContrast()
+static bool highContrast()
 {
     return qApp->styleHints()->accessibility()->contrastPreference() == Qt::ContrastPreference::HighContrast;
 }
