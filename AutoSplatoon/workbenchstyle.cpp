@@ -29,12 +29,10 @@ QPixmap artwork(const QString& name, QSize size, qreal dpr)
     QPixmap pixmap(size * dpr);
     pixmap.setDevicePixelRatio(dpr);
     pixmap.fill(Qt::transparent);
-    QSizeF fitted = renderer.defaultSize();
-    fitted.scale(QSizeF(size), Qt::KeepAspectRatio);
+    renderer.setAspectRatioMode(Qt::KeepAspectRatio);
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
-    renderer.render(&painter, QRectF((size.width() - fitted.width()) / 2,
-        (size.height() - fitted.height()) / 2, fitted.width(), fitted.height()));
+    renderer.render(&painter, QRectF(QPointF(), size));
     return pixmap;
 }
 
@@ -245,25 +243,11 @@ void UiMotion::animate(QWidget* target, qreal from, qreal to, int ms, std::funct
     animation->start();
 }
 
-void UiMotion::reveal(QWidget* target, int ms, int lift, qreal from)
+void UiMotion::reveal(QWidget* target, int ms, qreal from)
 {
     cancel(target);
     if (!enabled() || !target->isVisible()) return;
-    class LiftOpacity : public QGraphicsOpacityEffect {
-    public:
-        explicit LiftOpacity(int distance, QWidget* owner) : QGraphicsOpacityEffect(owner), lift(distance) {}
-    protected:
-        void draw(QPainter* painter) override
-        {
-            painter->save();
-            painter->translate(0, lift * (1 - opacity()));
-            QGraphicsOpacityEffect::draw(painter);
-            painter->restore();
-        }
-    private:
-        int lift;
-    };
-    auto* effect = new LiftOpacity(lift, target);
+    auto* effect = new QGraphicsOpacityEffect(target);
     target->setGraphicsEffect(effect);
     animate(target, from, 1, ms, [effect](qreal value) {
         effect->setOpacity(value);

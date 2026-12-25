@@ -22,10 +22,8 @@
 
 参见[示例校验值](examples/examples.json)及[生成命令（英文）](../building.md#generate-example-images)。
 
-<a name="生成方式与素材署名"></a>
-
 ## 素材署名
 
 界面使用 Mzyy94 的 Slidoon 鱿鱼和墨迹、Openclipart 的 Ink Splash、Kenney 纹理、Zacksly 的 Switch 图标以及 Delapouite 的滚筒图标。逐文件来源、许可、改动与校验值见[美术素材清单](../../licenses/ARTWORK.json)和[第三方声明（英文）](../../licenses/THIRD_PARTY.md)。
 
-[鱿鱼源图](squid-source.png)采用 [Keebo 的 Splatoon Cursors](https://www.rw-designer.com/cursor-set/splatoon)，素材已释入公有领域。参见[原始素材及作者声明](squid-originals/ORIGINAL-README.txt)。Splatoon 角色版权归 Nintendo 所有。
+Splatoon 角色版权归 Nintendo 所有。

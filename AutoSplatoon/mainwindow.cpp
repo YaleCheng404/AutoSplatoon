@@ -28,7 +28,6 @@
 #include <QSettings>
 #include <QStyleHints>
 #include <QScreen>
-#include <QStyle>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QTextBrowser>
@@ -56,9 +55,8 @@ QSpinBox* spin(int minimum, int maximum, int value, const QString& name)
 }
 QString duration(qint64 ms)
 {
-    const qint64 seconds = ms / 1000;
-    return QString("%1:%2:%3").arg(seconds / 3600, 2, 10, QLatin1Char('0'))
-        .arg(seconds / 60 % 60, 2, 10, QLatin1Char('0')).arg(seconds % 60, 2, 10, QLatin1Char('0'));
+    const long long s = ms / 1000;
+    return QString::asprintf("%02lld:%02lld:%02lld", s / 3600, s / 60 % 60, s % 60);
 }
 
 class WorkbenchLayout : public QVBoxLayout {
@@ -321,7 +319,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     galleryLayout->addWidget(galleryContent);
     galleryLayout->addStretch();
     workspace->addWidget(gallery);
-    QTimer::singleShot(0, galleryContent, [galleryContent] { UiMotion::instance().reveal(galleryContent, 220, 6); });
+    QTimer::singleShot(0, galleryContent, [galleryContent] { UiMotion::instance().reveal(galleryContent, 220); });
     tabs = new PreviewTabs;
     resultView = new CanvasView(false);
     resultView->setObjectName("resultView");
@@ -336,7 +334,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     compositionLayout->addWidget(reset);
     tabs->addTab(compositionPage, tr("调整构图"));
     connect(tabs, &QTabWidget::currentChanged, this, [this] {
-        UiMotion::instance().reveal(tabs->currentWidget(), 120, 0, .78);
+        UiMotion::instance().reveal(tabs->currentWidget(), 120, .78);
     });
     workspace->addWidget(tabs);
     splitter->addWidget(canvasPane);
@@ -472,7 +470,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     estimate = addMetric(tr("预计时间"));
     actionCount = addMetric(tr("动作数量"));
     taskLayout->addLayout(metrics);
-    progress = new QProgressBar;
+    auto* progress = new QProgressBar;
     progress->setObjectName("drawingProgress");
     progress->setAccessibleName(tr("绘图进度"));
     progress->setRange(0, 100);
@@ -488,7 +486,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     completion->setPixmap(WorkbenchStyle::artwork("squid-purple", QSize(24, 24), devicePixelRatioF()));
     completion->hide();
     taskButtons->addWidget(completion);
-    elapsed = label(tr("已用 %1").arg(duration(0)), "muted"); taskButtons->addWidget(elapsed);
+    auto* elapsed = label(tr("已用 %1").arg(duration(0)), "muted"); taskButtons->addWidget(elapsed);
     startButton = button(tr("开始绘图"), "startButton"); startButton->setProperty("primary", true);
     pauseButton = button(tr("暂停"), "pauseButton"); stopButton = button(tr("停止"), "stopButton");
     stopButton->setProperty("stop", true);
@@ -505,7 +503,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     shellLayout->addWidget(workbench, 1);
     shellLayout->addWidget(taskCard);
     setCentralWidget(shell);
-    connectionState = new QLabel(tr("未连接 · 可离线处理图片"));
+    auto* connectionState = new QLabel(tr("未连接 · 可离线处理图片"));
     connectionState->setObjectName("connectionState");
     connectionState->setWordWrap(true);
     auto* deviceLamp = new QFrame;
@@ -564,20 +562,20 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
         updateLamp();
         updateButtons();
     });
-    connect(&serial, &SerialController::connectionChanged, this, [this, updateLamp](bool connected) {
+    connect(&serial, &SerialController::connectionChanged, this, [this, connectionState, updateLamp](bool connected) {
         if (!connected && player.isRunning()) player.stop();
         connectionState->setText(connected ? tr("串口已连接 · 等待 Switch 配对") : tr("未连接 · 可离线处理图片"));
         updateLamp();
         updateButtons();
     });
-    connect(&serial, &SerialController::hidActivityChanged, this, [this, updateLamp](bool active) {
+    connect(&serial, &SerialController::hidActivityChanged, this, [this, connectionState, updateLamp](bool active) {
         if (!active && player.isRunning()) player.stop();
         connectionState->setText(active ? tr("Switch 手柄通信正常 · 可以绘图") : tr("等待 Switch 配对 · 可使用手动控制"));
         updateLamp();
         updateButtons();
     });
     connect(&serial, &SerialController::message, connectionState, &QLabel::setText);
-    connect(&serial, &SerialController::failed, this, [this, setLamp](const QString& error) {
+    connect(&serial, &SerialController::failed, this, [this, connectionState, setLamp](const QString& error) {
         player.stop();
         connectionState->setText(error);
         setLamp("#CF536C");
@@ -589,7 +587,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     connect(manualButton, &QPushButton::clicked, this, &AutoSplatoon::manualControl);
     for (auto* box : {interval, startRow, startColumn}) connect(box, &QSpinBox::valueChanged, this, &AutoSplatoon::updatePlan);
     connect(saveWhenFinished, &QCheckBox::toggled, this, &AutoSplatoon::updatePlan);
-    connect(startButton, &QPushButton::clicked, this, [this] {
+    connect(startButton, &QPushButton::clicked, this, [this, progress, elapsed] {
         if (processing || !serial.isReady() || !serial.hasHidReports() || output.isNull()) return;
         UiMotion::instance().setDrawing(true);
         completion->hide();
@@ -603,12 +601,12 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     });
     connect(stopButton, &QPushButton::clicked, &player, &ActionQueuePlayer::stop);
     connect(&player, &ActionQueuePlayer::sendAction, &serial, &SerialController::sendAction);
-    connect(&player, &ActionQueuePlayer::progressChanged, this, [this](int current, int total, int row, int column) {
+    connect(&player, &ActionQueuePlayer::progressChanged, this, [this, progress](int current, int total, int row, int column) {
         const int percent = total ? current * 100 / total : 100;
         progress->setValue(percent);
         state->setText(tr("绘图 %1% · 行 %2，列 %3").arg(percent).arg(row).arg(column));
     });
-    connect(&player, &ActionQueuePlayer::finished, this, [this] {
+    connect(&player, &ActionQueuePlayer::finished, this, [this, progress, elapsed] {
         elapsedTimer.stop(); progress->setValue(100); state->setText(tr("绘图完成")); updateButtons();
         elapsed->setText(tr("已用 %1").arg(duration(taskClock.elapsed())));
         UiMotion::instance().setDrawing(false);
@@ -622,7 +620,7 @@ AutoSplatoon::AutoSplatoon(QWidget* parent) : QMainWindow(parent), serial(this),
     connect(&player, &ActionQueuePlayer::timingOverrun, this, [this](int, int late) {
         pauseButton->setText(tr("继续")); state->setText(tr("调度延迟 %1 ms，已暂停；检查游戏光标后继续。").arg(late));
     });
-    connect(&elapsedTimer, &QTimer::timeout, this, [this] { elapsed->setText(tr("已用 %1").arg(duration(taskClock.elapsed()))); });
+    connect(&elapsedTimer, &QTimer::timeout, this, [this, elapsed] { elapsed->setText(tr("已用 %1").arg(duration(taskClock.elapsed()))); });
     refreshPorts(); applyTheme(); updateButtons();
     const QSize available = screen()->availableGeometry().size();
     resize(QSize(1100, 720).boundedTo(available - QSize(32, 64)));
@@ -683,7 +681,7 @@ void AutoSplatoon::loadImage(const QImage& image)
     output = {};
     const bool firstImage = workspace->currentWidget() != tabs;
     workspace->setCurrentWidget(tabs);
-    if (firstImage) UiMotion::instance().reveal(tabs->currentWidget(), 150, 0, .68);
+    if (firstImage) UiMotion::instance().reveal(tabs->currentWidget(), 150, .68);
     compositionView->setImage(image);
     updatePlan();
 }

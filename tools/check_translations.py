@@ -41,7 +41,6 @@ def check(expected):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--extract", type=Path, help="Write a source-only TS file for review")
-    parser.add_argument("--extract-only", action="store_true", help="Skip comparing the committed catalog")
     args = parser.parse_args()
     lupdate = shutil.which("lupdate")
     if lupdate is None:
@@ -57,5 +56,4 @@ if __name__ == "__main__":
         if args.extract:
             args.extract.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, args.extract)
-        if not args.extract_only:
-            check({key for key, _ in messages(source)})
+        check({key for key, _ in messages(source)})

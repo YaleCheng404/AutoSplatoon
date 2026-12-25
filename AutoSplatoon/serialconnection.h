@@ -7,7 +7,7 @@
 QByteArray controllerPacket(quint64 action);
 
 // UARTSwitchCon Chocolate handshake / 9-byte CRC8 packets.
-// Transport fixes adapted from zhougz520/AutoSplatoon.
+// Protocol and transport adapted from zhougz520/AutoSplatoon.
 class SerialController : public QObject {
     Q_OBJECT
 public:

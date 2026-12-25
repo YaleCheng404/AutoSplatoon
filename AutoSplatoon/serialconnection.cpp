@@ -2,27 +2,20 @@
 #include "inputemulator.h"
 #include <QScopedValueRollback>
 #include <QSignalBlocker>
+#include <algorithm>
 
 QByteArray controllerPacket(quint64 action)
 {
-    using I = InputEmulator;
-    const quint8 direction = (action >> 16) & 0xff;
-    quint8 dpad = I::A_DPAD_CENTER;
-    switch (direction) {
-    case I::DIR_U: dpad = I::A_DPAD_U; break;
-    case I::DIR_R: dpad = I::A_DPAD_R; break;
-    case I::DIR_D: dpad = I::A_DPAD_D; break;
-    case I::DIR_L: dpad = I::A_DPAD_L; break;
-    case I::DIR_U_R: dpad = I::A_DPAD_U_R; break;
-    case I::DIR_D_R: dpad = I::A_DPAD_D_R; break;
-    case I::DIR_D_L: dpad = I::A_DPAD_D_L; break;
-    case I::DIR_U_L: dpad = I::A_DPAD_U_L; break;
-    }
-    QByteArray packet(9, char(0));
+    static constexpr uint8_t dpadMap[16] = {
+        0x08, 0x00, 0x02, 0x01, 0x04, 0x08, 0x03, 0x08,
+        0x06, 0x07, 0x08, 0x08, 0x05, 0x08, 0x08, 0x08,
+    };
+    const quint8 dir = (action >> 16) & 0xff;
+    QByteArray packet(9, '\0');
     packet[0] = char((action >> 8) & 0xff);
     packet[1] = char(action & 0xff);
-    packet[2] = char(dpad);
-    for (int i = 3; i <= 6; ++i) packet[i] = char(0x80);
+    packet[2] = char(dir < 16 ? dpadMap[dir] : 0x08);
+    std::fill(packet.begin() + 3, packet.begin() + 7, char(0x80));
     quint8 crc = 0;
     for (int i = 0; i < 8; ++i) {
         crc ^= quint8(packet[i]);
@@ -183,7 +176,7 @@ void SerialController::handleResponse(const QByteArray& bytes)
         }
     } else {
         response.append(bytes);
-        if (response.size() > 1024) response = response.right(1024);
+        if (response.size() > 1024) response = response.last(1024);
         // Already-paired firmware streams 0x90 every ~15 ms. Restarting this
         // timer on every read would prevent the final handshake from completing.
         if (!replyTimer.isActive()) replyTimer.start(75);

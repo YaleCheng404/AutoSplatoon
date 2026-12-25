@@ -128,9 +128,11 @@ void FlashDialog::begin()
 void FlashDialog::appendOutput()
 {
     QString text = QString::fromUtf8(process.readAllStandardOutput());
-    text.remove(QRegularExpression("\x1b\\[[0-9;]*[A-Za-z]"));
+    static const QRegularExpression ansi("\x1b\\[[0-9;]*[A-Za-z]");
+    static const QRegularExpression percent("(\\d{1,3}(?:\\.\\d+)?)\\s*%");
+    text.remove(ansi);
     log->appendPlainText(text);
-    auto matches = QRegularExpression("(\\d{1,3}(?:\\.\\d+)?)\\s*%").globalMatch(text);
+    auto matches = percent.globalMatch(text);
     while (matches.hasNext()) progress->setValue(int(matches.next().captured(1).toDouble()));
 }
 void FlashDialog::finish(bool success, const QString& message)

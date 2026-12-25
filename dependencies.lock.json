@@ -193,22 +193,22 @@
       }
     },
     "cmake": {
-        "version": "4.5.2",
+      "version": "4.5.2",
       "assets": {
         "windows-amd64": {
-            "name": "cmake-4.5.2-windows-x86_64.zip",
-            "url": "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-windows-x86_64.zip",
-            "sha256": "146cb18047db605762c0ac1297fc52236d6d03ac0b866a40bbd680534d96d01d"
+          "name": "cmake-4.5.2-windows-x86_64.zip",
+          "url": "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-windows-x86_64.zip",
+          "sha256": "146cb18047db605762c0ac1297fc52236d6d03ac0b866a40bbd680534d96d01d"
         },
         "macos-arm64": {
-            "name": "cmake-4.5.2-macos-universal.tar.gz",
-            "url": "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-macos-universal.tar.gz",
-            "sha256": "55d0cc30ab949dfa074a84cce5b90b45554ed035e032cd6470bc8dae09e86778"
+          "name": "cmake-4.5.2-macos-universal.tar.gz",
+          "url": "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-macos-universal.tar.gz",
+          "sha256": "55d0cc30ab949dfa074a84cce5b90b45554ed035e032cd6470bc8dae09e86778"
         },
         "linux-amd64": {
-            "name": "cmake-4.5.2-linux-x86_64.tar.gz",
-            "url": "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-x86_64.tar.gz",
-            "sha256": "0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a"
+          "name": "cmake-4.5.2-linux-x86_64.tar.gz",
+          "url": "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-x86_64.tar.gz",
+          "sha256": "0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a"
         }
       }
     },

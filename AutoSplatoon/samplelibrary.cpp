@@ -9,9 +9,8 @@ bool place(QPainter& painter, const QString& name, const QRectF& bounds)
 {
     QSvgRenderer svg(QStringLiteral(":/art/") + name + QStringLiteral(".svg"));
     if (!svg.isValid()) return false;
-    QSizeF size = svg.defaultSize();
-    size.scale(bounds.size(), Qt::KeepAspectRatio);
-    svg.render(&painter, QRectF(bounds.center() - QPointF(size.width(), size.height()) / 2, size));
+    svg.setAspectRatioMode(Qt::KeepAspectRatio);
+    svg.render(&painter, bounds);
     return true;
 }
 

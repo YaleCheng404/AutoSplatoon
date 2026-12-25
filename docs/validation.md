@@ -1,7 +1,5 @@
 # Validation and test procedures
 
-<a name="已完成的连接恢复实测"></a>
-
 ## Measured connection recovery
 
 The 2026-10-22 connection recovery test used a Windows build with auto-reset on connect.
@@ -14,44 +12,32 @@ The 2026-10-22 connection recovery test used a Windows build with auto-reset on 
 | Connection after reflashing the same firmware | Passed |
 | Recovery after using a Joy-Con in-game | Disconnect and reconnect in the app recovered pairing and button response in 5 of 5 trials, without pressing RST or unplugging USB. |
 
-Using a Joy-Con in-game could trigger immediate loss of controller communication. All five trials used an ESP32 reset to recover. Firmware recovery without a reset remains unverified.
-
-These results apply to the hardware in the table. Full 320 × 120 drawing and saving, long runs, USB removal, timeouts, and compatibility with other boards need checks on the corresponding software and hardware.
-
-<a name="自动测试"></a>
+Other hardware combinations, full 320 × 120 drawing and saving, long runs, USB removal, and timeouts require separate testing on the target device.
 
 ## Automated tests
 
-CTest checks drawing plans for single pixels, edge columns, empty rows, custom starts, and save at completion. It also checks pause, resume, stop, and input release, controller packets and CRC, and the firmware checksum.
+CTest runs `core-zh_CN` and `core-en` across 100%, 125%, 150%, 200%, 250%, and 300% display scaling in [GitHub Actions](https://github.com/YaleCheng404/AutoSplatoon/actions/workflows/build.yml).
 
-All four image presets are checked for the expected size and black-and-white output. Tests cover transparency, small images, preview scaling, and preservation of dark strokes and outlines by Pencil Sketch. Rapid imports and sample switches keep the latest result. Samples reset image settings and preserve drawing settings. Reduce motion finishes any preset explanation animation already in progress.
-
-Connection tests check disabled controls while connecting, duplicate clicks, and cleanup of pending handshakes and old HID state after disconnect or failure. Simulated flashing covers success, unsupported chip, write failure, and cancellation.
-
-The core suite checks language selection and fallback, the first-run guide, and that changing the language preference preserves the current session. CI runs both languages at 100%, 125%, 150%, 200%, 250%, and 300% display scaling. See [GitHub Actions](https://github.com/YaleCheng404/AutoSplatoon/actions/workflows/build.yml).
-
-<a name="发行包检查"></a>
+- **Drawing and playback:** single pixels, edge columns, empty rows, custom starts, save-at-end, pause/resume/stop, input release, overrun pause, controller packets/CRC, and firmware SHA-256.
+- **Image processing and workbench:** all four presets (binary 320 × 120 output, transparency, tiny/flat artwork, scaling, pencil outlines), latest-result wins, sample defaults, and reduced motion.
+- **Connection and flashing:** disabled states during connect, duplicate clicks, handshake/HID cleanup on disconnect or failure, and simulated flashing (success, unsupported chip, write failure, cancellation).
+- **Localization:** language resolution and fallback, deferred switching, and the localized first-run guide.
 
 ## Package checks
 
-Run `tools/verify_package.py` on the extracted or mounted package to check the firmware SHA-256, esptool version, plugins, and documentation. Run `tools/check_gui.py` for startup with SDK paths removed. Linux CI also checks X11, Wayland, and startup in Ubuntu and Debian containers.
+Run `tools/verify_package.py` on the extracted or mounted package to verify the firmware SHA-256, esptool version, plugins, licenses, and documentation. Run `tools/check_gui.py` to test startup with SDK paths removed. Linux CI also checks X11, Wayland, and container startup on Ubuntu and Debian.
 
 `AutoSplatoon --smoke-test` processes a test image and exits. Set `AUTOSPLATOON_SMOKE_OUTPUT` to an existing directory to save the screenshot, 320 × 120 image, language, and drawing plan checksum.
 
-<a name="图像与界面检查"></a>
-
 ## Image and interface checks
 
-Set `AUTOSPLATOON_QA_OUTPUT` to save core test artifacts, including preset, photo, and binary outputs. Use them to compare pixels across dependency or algorithm changes.
+Set `AUTOSPLATOON_QA_OUTPUT` to save core test artifacts (preset, photo, and binary outputs) for pixel comparison.
 
-Packaged GUI checks cover 18 resolution and scale combinations per language. Both languages must render their own labels and produce the same image and drawing plan. On real desktops, check 1080p, 2K, 4K, and movement between monitors. In a small window, check that scrolling exposes every control and the task strip stays at the bottom.
-
-The [example generator](building.md#generate-example-images) compares the workbench and processor results for all three samples and four presets. It verifies 320 × 120 binary output and records [source and output hashes](images/examples/examples.json).
-
-<a name="实机复测顺序"></a>
+Packaged GUI checks run 18 resolution and scale combinations per language and require identical output pixels and drawing plans. The [example generator](building.md#generate-example-images) compares workbench and processor outputs for all three samples and four presets, checks 320 × 120 binary output, and records [source and output hashes](images/examples/examples.json).
 
 ## Hardware retest procedure
 
-Flash and pair first. Calibrate the cursor and test a few pixels. Then check pause, resume, release on stop, USB removal, and timeout handling. Finish with a complete drawing and save.
-
-To retest recovery, run five independent trials. In each trial, use a Joy-Con in the game to trigger a disconnect, confirm pairing fails again, and recover using only Disconnect and Connect in the app. Check the directional buttons and A on the console. Record the board, USB-to-serial chip, app and console system versions, and the executable path and SHA-256.
+1. Flash and pair, calibrate the cursor, and draw a few test pixels.
+2. Check pause, resume, release on stop, USB removal, and timeout handling.
+3. Run a complete drawing and save.
+4. For recovery checks, repeat five trials: use a Joy-Con in-game to trigger a disconnect, recover using only **Disconnect** and **Connect**, and verify directional buttons and A. Record the board, USB-to-serial chip, app and console versions, and executable SHA-256.

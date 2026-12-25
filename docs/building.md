@@ -2,8 +2,6 @@
 
 C++17 builds use CMake and Ninja. See the [dependency lockfile](../dependencies.lock.json) for tool versions and SHA-256 hashes.
 
-<a name="本地构建"></a>
-
 ## Local build
 
 Install [Python 3.15.3](https://www.python.org/downloads/release/python-3153/). On Windows x64, run the installer to put Qt, CMake, and Ninja under `.deps`.
@@ -35,13 +33,9 @@ Mark user-visible Chinese strings with Qt's `tr()` or `QCoreApplication::transla
 
 Build with `cmake --build --preset release --target autosplatoon_examples`. With the Qt runtime on the library search path and `QT_QPA_PLATFORM=offscreen`, run `build/release/autosplatoon_examples docs/images/examples zh_CN` and repeat with `en`. On Windows, use `autosplatoon_examples.exe`. Captions and screenshots go to the language subdirectories. The source images, unlabelled outputs, and checksums are shared.
 
-<a name="验证"></a>
-
 ## Validation
 
 Follow the [validation instructions](validation.md) with the extracted or mounted packages.
-
-<a name="发布"></a>
 
 ## Release
 

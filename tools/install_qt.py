@@ -104,9 +104,8 @@ def main():
         download(compiler["url"], archive, compiler["sha256"])
         subprocess.run([sevenzip, "x", "-y", archive, f"-o{(ROOT / '.deps' / 'compiler').resolve()}"], check=True, stdout=subprocess.DEVNULL)
         compiler_root = ROOT / ".deps" / "compiler" / "mingw64"
-        for library in compiler_root.joinpath("bin").glob("*.dll"):
-            if library.name in {"libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll"}:
-                shutil.copy2(library, prefix / "bin" / library.name)
+        for name in ("libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll"):
+            shutil.copy2(compiler_root / "bin" / name, prefix / "bin" / name)
     print("QT_ROOT=" + prefix.as_posix(), flush=True)
     print("CMAKE_BIN=" + cmake_bin.as_posix(), flush=True)
     print("NINJA_BIN=" + ninja_bin.as_posix(), flush=True)

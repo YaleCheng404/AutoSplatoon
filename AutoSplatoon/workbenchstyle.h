@@ -31,7 +31,7 @@ class UiMotion : public QObject {
 public:
     static UiMotion& instance();
     void animate(QWidget* target, qreal from, qreal to, int ms, std::function<void(qreal)> update);
-    void reveal(QWidget* target, int ms, int lift = 0, qreal from = 0);
+    void reveal(QWidget* target, int ms, qreal from = 0);
     void cancel(QWidget* target, bool finish = true);
     void finishAll();
     void setReduced(bool reduced);

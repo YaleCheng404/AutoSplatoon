@@ -1,20 +1,14 @@
 # Hardware and connection troubleshooting
 
-<a name="开发板需要支持经典蓝牙"></a>
-
 ## ESP32 board requirements
 
 Use an original ESP32 board with USB-to-serial, such as a WROOM, WROVER, or PICO board supported upstream. The bundled UARTSwitchCon 1.2 firmware uses Bluetooth Classic and UART0 at 19200 baud. ESP32-S2, S3, C3, and C6 are unsupported. See the [firmware source and checksum](../firmware/README.md) and the [upstream project](https://github.com/nullstalgia/UARTSwitchCon/tree/1.2).
 
 A USB data cable usually connects directly to the board's built-in USB-to-serial interface. For custom boards or an external adapter, confirm UART0, the common ground, and signal levels in the board and firmware documentation. The UART2 firmware uses different wiring.
 
-<a name="首次使用需要烧录和配对"></a>
-
 ## Flash and pair for the first time
 
 Follow the [first drawing steps](../README.md#first-drawing). The bundled esptool checks the chip before writing the verified firmware to `0x0`. When an upgrade bundles the same firmware, you can keep using the installed copy.
-
-<a name="连接问题可以逐项排查"></a>
 
 ## Troubleshooting
 
@@ -32,8 +26,6 @@ Follow the [first drawing steps](../README.md#first-drawing). The bundled esptoo
 | DLLs are missing after upgrading | Extract the full Windows ZIP. Keep the executable, Qt runtime and plugins, tools, and other resources together. |
 
 Use Device Manager on Windows or System Information on macOS to identify the USB-to-serial chip. Download the [Silicon Labs CP210x driver](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers) or [WCH CH34x driver](https://www.wch.cn/downloads/CH341SER_EXE.html) as appropriate. On Linux, check the owning group for `/dev/ttyUSB*` or `/dev/ttyACM*`. On Debian or Ubuntu, when the device is owned by `dialout`, run `sudo usermod -aG dialout "$USER"` and sign out and back in.
-
-<a name="自动复位与验证范围"></a>
 
 ## Auto-reset and validation
 

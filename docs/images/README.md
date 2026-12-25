@@ -10,8 +10,6 @@ Select a sample card in the empty workbench or open **Samples** from the **Impor
 
 [Sample gallery](examples/en/sample-gallery.png) · [Light workbench](examples/en/workbench-light.png) · [Dark workbench](examples/en/workbench-dark.png) · [Small window](examples/en/workbench-small.png) · [Manual Controls](examples/en/manual-control.png) · [Flashing](examples/en/flash-dialog.png) · [Getting Started](examples/en/guide-dialog.png)
 
-<a name="示例采用同一组图像参数"></a>
-
 ## Image settings
 
 | Setting | Value |
@@ -24,10 +22,8 @@ Select a sample card in the empty workbench or open **Samples** from the **Impor
 
 See the [sample checksums](examples/examples.json) and [build instructions](../building.md#generate-example-images).
 
-<a name="生成方式与素材署名"></a>
-
 ## Artwork credits
 
 The interface uses Mzyy94's Slidoon squid and ink artwork, Openclipart's Ink Splash, Kenney textures, Zacksly's Switch icons, and Delapouite's paint roller. See the [artwork manifest](../../licenses/ARTWORK.json) and [third-party notices](../../licenses/THIRD_PARTY.md) for per-file attribution, licenses, changes, and checksums.
 
-The [squid source image](squid-source.png) uses [Keebo's Splatoon Cursors](https://www.rw-designer.com/cursor-set/splatoon), released into the public domain. See the [original assets and author's notice](squid-originals/ORIGINAL-README.txt). Splatoon characters belong to Nintendo.
+Splatoon characters belong to Nintendo.

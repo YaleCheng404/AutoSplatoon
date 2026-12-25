@@ -1,30 +1,8 @@
 #pragma once
 #include <QtGlobal>
-#include <cstdint>
 
 class InputEmulator {
 public:
-    // Switch HID direction values.
-    static constexpr uint8_t A_DPAD_CENTER = 0x08;
-    static constexpr uint8_t A_DPAD_U = 0x00;
-    static constexpr uint8_t A_DPAD_U_R = 0x01;
-    static constexpr uint8_t A_DPAD_R = 0x02;
-    static constexpr uint8_t A_DPAD_D_R = 0x03;
-    static constexpr uint8_t A_DPAD_D = 0x04;
-    static constexpr uint8_t A_DPAD_D_L = 0x05;
-    static constexpr uint8_t A_DPAD_L = 0x06;
-    static constexpr uint8_t A_DPAD_U_L = 0x07;
-
-    // Direction bits in an action.
-    static constexpr uint8_t DIR_U = 0x01;
-    static constexpr uint8_t DIR_R = 0x02;
-    static constexpr uint8_t DIR_D = 0x04;
-    static constexpr uint8_t DIR_L = 0x08;
-    static constexpr uint8_t DIR_U_R = DIR_U + DIR_R;
-    static constexpr uint8_t DIR_D_R = DIR_D + DIR_R;
-    static constexpr uint8_t DIR_U_L = DIR_U + DIR_L;
-    static constexpr uint8_t DIR_D_L = DIR_D + DIR_L;
-
     static constexpr quint64 BTN_Y = 0x0000000000000001;
     static constexpr quint64 BTN_B = 0x0000000000000002;
     static constexpr quint64 BTN_A = 0x0000000000000004;

@@ -386,7 +386,6 @@ private slots:
                 const int value = qGray(result.pixel(x,y)); QVERIFY(value == 0 || value == 255);
                 if (value == 0) ++black;
             }
-            // Regression: default pencil conversion used to turn the fruit region almost solid black.
             if (mode == int(ImagePreset::Pencil)) QVERIFY(black > 0 && black < 9600);
             const int x = 5 + mode % 2 * 330, y = 20 + mode / 2 * 160;
             painter.drawText(x, y, titles[mode]); painter.drawImage(x, y + 8, result);
@@ -518,7 +517,6 @@ private slots:
         window.loadImage(image);
         QTRY_VERIFY_WITH_TIMEOUT(!window.outputImage().isNull(), 10000);
         QCOMPARE(state->text(), QString::fromUtf8("正在重启 ESP32…"));
-        // Simulated handshake completion checks UI transitions, not hardware reset.
         serial->ready = true; serial->setConnecting(false); emit serial->connectionChanged(true);
         QCOMPARE(connectButton->text(), AutoSplatoon::tr("断开连接"));
         QVERIFY(connectButton->isEnabled()); QVERIFY(manual->isEnabled());

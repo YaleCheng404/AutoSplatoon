@@ -3,7 +3,6 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QWheelEvent>
-#include <QMouseEvent>
 #include <algorithm>
 
 CanvasView::CanvasView(bool edit, QWidget* parent) : QGraphicsView(parent), editable(edit)

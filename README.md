@@ -8,8 +8,6 @@ AutoSplatoon turns images into **320 × 120 black-and-white Splatoon plaza posts
 
 ![Squid Party source artwork beside the 320 × 120 line art output from AutoSplatoon](docs/images/examples/en/squid-party-before-after.png)
 
-<a name="国内下载优先使用代理"></a>
-
 ## Download
 
 **v1.1.0** · [GitHub Releases](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
@@ -23,8 +21,6 @@ AutoSplatoon turns images into **320 × 120 black-and-white Splatoon plaza posts
 [SHA-256 checksums](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v1.1.0/SHA256SUMS.txt) · [Release notes](docs/release-notes/v1.1.0.md) · [Mainland China download mirror](https://github.sukii.net/)
 
 The packages bundle the Qt runtime, image plugins, esptool, and UARTSwitchCon 1.2 firmware. When upgrading, extract the complete new package. On Linux without FUSE, run `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon-*.AppImage` or use the directory archive.
-
-<a name="图片可以调整构图和风格"></a>
 
 ## Prepare an image
 
@@ -51,8 +47,6 @@ Adjust detail, denoising, line width, threshold, or inversion as needed. The ins
 
 [View the three source images, all preset outputs, and art credits](docs/images/README.md)
 
-<a name="首次绘图需要连接和校准"></a>
-
 ## First drawing
 
 You need an **original ESP32** with a USB-to-serial interface, a USB data cable, and a Nintendo Switch. The bundled firmware uses Bluetooth Classic. See [supported boards and wiring](docs/hardware.md).
@@ -65,8 +59,6 @@ You need an **original ESP32** with a USB-to-serial interface, a USB data cable,
 
 If pairing fails again, see [connection troubleshooting](docs/hardware.md#troubleshooting).
 
-<a name="手动控制可以配对和校准光标"></a>
-
 ## Manual controls
 
 Use the directional buttons to calibrate the cursor and **Pair with L + R** to pair the controller.
@@ -74,8 +66,6 @@ Use the directional buttons to calibrate the cursor and **Pair with L + R** to p
 ![English Manual Controls dialog with Switch controller buttons and the pairing button](docs/images/examples/en/manual-control.png)
 
 Hold a button with the mouse to press it. Releasing the mouse, switching windows, or closing the dialog releases the input. The dialog closes if the serial connection drops. Stop drawing before opening Manual Controls to recalibrate.
-
-<a name="问题反馈和开发说明集中在仓库"></a>
 
 ## Support and development
 

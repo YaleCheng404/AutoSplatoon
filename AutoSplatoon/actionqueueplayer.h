@@ -1,5 +1,4 @@
-#ifndef ACTIONQUEUEPLAYER_H
-#define ACTIONQUEUEPLAYER_H
+#pragma once
 
 #include "drawingplanner.h"
 
@@ -13,9 +12,9 @@ class ActionQueuePlayer : public QObject {
 public:
     explicit ActionQueuePlayer(QObject* parent = nullptr);
 
-    bool isRunning() const;
-    bool isPaused() const;
-    int currentIndex() const;
+    bool isRunning() const { return _running; }
+    bool isPaused() const { return _paused; }
+    int currentIndex() const { return _currentIndex; }
 
 public slots:
     void start(const DrawPlan& plan);
@@ -34,6 +33,7 @@ private slots:
     void playNextFrame();
 
 private:
+    void enterPaused();
     void resetState();
 
     DrawPlan _plan;
@@ -48,5 +48,3 @@ private:
     bool _frameActive = false;
     bool _skipNextTimingCheck = false;
 };
-
-#endif // ACTIONQUEUEPLAYER_H
