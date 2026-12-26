@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default desktop capabilities for AutoSplatoon",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://www.silabs.com/*" },
+        { "url": "https://www.wch.cn/*" },
+        { "url": "https://github.com/YaleCheng404/AutoSplatoon*" }
+      ]
+    }
+  ]
+}

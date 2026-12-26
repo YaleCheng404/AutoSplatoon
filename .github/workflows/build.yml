@@ -1,0 +1,143 @@
+name: Build and package
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows-amd64
+            target: x86_64-pc-windows-msvc
+          - os: macos-15
+            platform: macos-arm64
+            target: aarch64-apple-darwin
+          - os: ubuntu-22.04
+            platform: linux-amd64
+            target: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libudev-dev \
+            libssl-dev \
+            libgtk-3-dev \
+            pkg-config
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & build frontend
+        run: |
+          pnpm typecheck
+          pnpm build
+
+      - name: Run Rust unit & integration tests
+        run: cargo test --workspace --locked
+
+      - name: Build Tauri application bundle
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            pnpm tauri build --target ${{ matrix.target }} --bundles nsis
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            pnpm tauri build --target ${{ matrix.target }} --bundles dmg
+          else
+            pnpm tauri build --target ${{ matrix.target }} --bundles appimage
+          fi
+
+      - name: Stage release artifacts
+        shell: bash
+        run: |
+          mkdir -p release-out
+          VER=$(node -p "require('./package.json').version")
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp target/${{ matrix.target }}/release/bundle/nsis/*.exe release-out/
+            mkdir -p stage-win
+            cp target/${{ matrix.target }}/release/autosplatoon.exe stage-win/AutoSplatoon.exe
+            cp LICENSE README.md README.zh-CN.md stage-win/
+            cp -r licenses stage-win/
+            pwsh -Command "Compress-Archive -Path stage-win/* -DestinationPath release-out/AutoSplatoon-${VER}-Windows-x64.zip -Force"
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            cp target/${{ matrix.target }}/release/bundle/dmg/*.dmg release-out/
+          else
+            cp target/${{ matrix.target }}/release/bundle/appimage/*.AppImage release-out/
+            mkdir -p stage-linux
+            cp target/${{ matrix.target }}/release/autosplatoon stage-linux/AutoSplatoon
+            cp LICENSE README.md README.zh-CN.md tools/AutoSplatoon.desktop stage-linux/
+            cp -r licenses stage-linux/
+            tar -czf release-out/AutoSplatoon-${VER}-linux-x64.tar.gz -C stage-linux .
+          fi
+          ls -lh release-out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoSplatoon-${{ matrix.platform }}
+          path: release-out/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: AutoSplatoon-*
+          merge-multiple: true
+          path: release-assets
+      - name: Write SHA-256 checksums
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" release-assets/* --verify-tag \
+            --title "AutoSplatoon $RELEASE_TAG"

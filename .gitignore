@@ -1,0 +1,14 @@
+/build*/
+/.deps/
+/dist/
+/dist-app/
+/node_modules/
+/target/
+/src-tauri/target/
+/src-tauri/gen/
+/promotion/
+__pycache__/
+*.pyc
+*.user
+.DS_Store
+Thumbs.db
