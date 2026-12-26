@@ -44,7 +44,8 @@ jobs:
             libudev-dev \
             libssl-dev \
             libgtk-3-dev \
-            pkg-config
+            pkg-config \
+            xdg-utils
 
       - uses: pnpm/action-setup@v4
         with:
@@ -76,6 +77,8 @@ jobs:
 
       - name: Build Tauri application bundle
         shell: bash
+        env:
+          NO_STRIP: true
         run: |
           if [ "${{ runner.os }}" = "Windows" ]; then
             pnpm tauri build --target ${{ matrix.target }} --bundles nsis
@@ -139,5 +142,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" release-assets/* --verify-tag \
-            --title "AutoSplatoon $RELEASE_TAG"
+          if [ -f "docs/release-notes/${RELEASE_TAG}.md" ]; then
+            gh release create "$RELEASE_TAG" release-assets/* --verify-tag \
+              --title "AutoSplatoon $RELEASE_TAG" --notes-file "docs/release-notes/${RELEASE_TAG}.md"
+          else
+            gh release create "$RELEASE_TAG" release-assets/* --verify-tag \
+              --title "AutoSplatoon $RELEASE_TAG" --generate-notes
+          fi
