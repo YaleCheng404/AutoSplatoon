@@ -272,6 +272,25 @@ fn run_loop<F: FnMut(PlayerEvent) + Send + 'static>(
             continue;
         }
 
+        let Some(active_plan) = w.plan.as_ref() else {
+            w.running = false;
+            w.sync_status();
+            continue;
+        };
+        if w.current_index >= active_plan.frames.len() {
+            let total_elapsed = w.elapsed_ms();
+            w.running = false;
+            w.paused = false;
+            w.plan = None;
+            w.next_deadline = None;
+            w.sync_status();
+            (w.emit)(PlayerEvent::SendAction(input::NO_INPUT));
+            (w.emit)(PlayerEvent::Finished {
+                elapsed_ms: total_elapsed,
+            });
+            continue;
+        }
+
         let fire_time = Instant::now();
         if w.current_index > 0 {
             if w.skip_next_overrun_check {
@@ -294,25 +313,6 @@ fn run_loop<F: FnMut(PlayerEvent) + Send + 'static>(
             }
         } else {
             w.skip_next_overrun_check = false;
-        }
-
-        let Some(active_plan) = w.plan.as_ref() else {
-            w.running = false;
-            w.sync_status();
-            continue;
-        };
-        if w.current_index >= active_plan.frames.len() {
-            let total_elapsed = w.elapsed_ms();
-            w.running = false;
-            w.paused = false;
-            w.plan = None;
-            w.next_deadline = None;
-            w.sync_status();
-            (w.emit)(PlayerEvent::SendAction(input::NO_INPUT));
-            (w.emit)(PlayerEvent::Finished {
-                elapsed_ms: total_elapsed,
-            });
-            continue;
         }
 
         let frame = active_plan.frames[w.current_index];
@@ -349,6 +349,17 @@ mod tests {
         }
     }
 
+    fn wait_until(timeout: Duration, mut pred: impl FnMut() -> bool) -> bool {
+        let start = Instant::now();
+        while start.elapsed() < timeout {
+            if pred() {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        pred()
+    }
+
     #[test]
     fn player_pause_resume_and_stop() {
         let events = Arc::new(Mutex::new(Vec::new()));
@@ -358,16 +369,16 @@ mod tests {
         });
 
         let plan = make_plan(vec![
-            ActionFrame { action: input::BTN_A, duration_ms: 40, row: 0, column: 0 },
+            ActionFrame { action: input::BTN_A, duration_ms: 60, row: 0, column: 0 },
             ActionFrame { action: input::NO_INPUT, duration_ms: 40, row: 0, column: 0 },
         ]);
 
         player.start(plan.clone());
-        thread::sleep(Duration::from_millis(10));
+        assert!(wait_until(Duration::from_secs(1), || {
+            player.status().current_index >= 1
+        }));
         player.pause();
-        thread::sleep(Duration::from_millis(20));
-
-        assert!(player.is_paused());
+        assert!(wait_until(Duration::from_secs(1), || player.is_paused()));
         assert_eq!(
             events.lock().iter().rev().find_map(|e| match e {
                 PlayerEvent::SendAction(a) => Some(*a),
@@ -380,15 +391,13 @@ mod tests {
         assert_eq!(player.status().current_index, idx);
 
         player.resume();
-        thread::sleep(Duration::from_millis(150));
-        assert!(!player.is_running());
+        assert!(wait_until(Duration::from_secs(2), || !player.is_running()));
         assert!(events.lock().iter().any(|e| matches!(e, PlayerEvent::Finished { .. })));
 
         player.start(plan);
-        thread::sleep(Duration::from_millis(5));
+        assert!(wait_until(Duration::from_secs(1), || player.is_running()));
         player.stop();
-        thread::sleep(Duration::from_millis(20));
-        assert!(!player.is_running());
+        assert!(wait_until(Duration::from_secs(1), || !player.is_running()));
         assert!(events.lock().iter().any(|e| matches!(e, PlayerEvent::Stopped)));
         assert_eq!(
             events.lock().iter().rev().find_map(|e| match e {

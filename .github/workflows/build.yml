@@ -83,7 +83,12 @@ jobs:
           if [ "${{ runner.os }}" = "Windows" ]; then
             pnpm tauri build --target ${{ matrix.target }} --bundles nsis
           elif [ "${{ runner.os }}" = "macOS" ]; then
-            pnpm tauri build --target ${{ matrix.target }} --bundles dmg
+            for attempt in 1 2; do
+              pnpm tauri build --target ${{ matrix.target }} --bundles dmg && break
+              if [ "$attempt" -eq 2 ]; then exit 1; fi
+              echo "macOS DMG build failed on attempt $attempt, retrying in 5s..."
+              sleep 5
+            done
           else
             pnpm tauri build --target ${{ matrix.target }} --bundles appimage
           fi
