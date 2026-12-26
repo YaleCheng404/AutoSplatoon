@@ -11,9 +11,9 @@ pub use flasher::{
     verified_firmware, FlashError, FlashProgress, EXPECTED_FIRMWARE_LEN, EXPECTED_FIRMWARE_SHA256,
 };
 pub use image_processor::{
-    apply_pixel_edits, compute_otsu_threshold, encode_png, fit_to_canvas, process_image,
-    CompositionTransform, HalftoneSize, LoadedImage, PixelEdit, Preset, ProcessOptions,
-    ProcessedResult, CANVAS_HEIGHT, CANVAS_LEN, CANVAS_WIDTH, RENDER_SCALE,
+    apply_pixel_edits, encode_png, fit_to_canvas, process_image, CompositionTransform,
+    HalftoneSize, LoadedImage, PixelEdit, Preset, ProcessOptions, ProcessedResult, CANVAS_HEIGHT,
+    CANVAS_LEN, CANVAS_WIDTH,
 };
 pub use input::controller_packet;
 pub use planner::{make_draw_plan, ActionFrame, DrawPlan, PlanSummary};

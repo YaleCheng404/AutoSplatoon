@@ -21,6 +21,8 @@ pub const DPAD_L: u64 = 0x0000_0000_0008_0000;
 
 pub const NO_INPUT: u64 = 0;
 
+const CRC8_SMBUS: crc::Crc<u8> = crc::Crc::<u8>::new(&crc::CRC_8_SMBUS);
+
 const DPAD_MAP: [u8; 16] = [
     0x08, 0x00, 0x02, 0x01, 0x04, 0x08, 0x03, 0x08,
     0x06, 0x07, 0x08, 0x08, 0x05, 0x08, 0x08, 0x08,
@@ -38,19 +40,7 @@ pub fn controller_packet(action: u64) -> [u8; 9] {
         0x08
     };
     packet[3..7].fill(0x80);
-    // packet[7] stays 0x00 (vendor byte)
-    let mut crc = 0u8;
-    for &byte in &packet[..8] {
-        crc ^= byte;
-        for _ in 0..8 {
-            crc = if crc & 0x80 != 0 {
-                (crc << 1) ^ 0x07
-            } else {
-                crc << 1
-            };
-        }
-    }
-    packet[8] = crc;
+    packet[8] = CRC8_SMBUS.checksum(&packet[..8]);
     packet
 }
 

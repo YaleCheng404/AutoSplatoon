@@ -353,494 +353,343 @@ fn is_unsupported_control_error(err: &serialport::Error) -> bool {
         || err.description.to_lowercase().contains("not implemented")
 }
 
-fn serial_worker<F>(
-    rx: mpsc::Receiver<SerialCommand>,
+struct SerialWorker<F> {
+    port: Option<Box<dyn SerialPort>>,
+    proto: ProtocolState,
+    reset_deadline: Option<Instant>,
+    sync_deadline: Option<Instant>,
     snapshot: Arc<Mutex<SerialStateSnapshot>>,
-    mut emit: F,
-) where
-    F: FnMut(SerialEvent) + Send + 'static,
-{
-    let mut port: Option<Box<dyn SerialPort>> = None;
-    let mut proto = ProtocolState::new();
-    let mut reset_deadline: Option<Instant> = None;
-    let mut sync_deadline: Option<Instant> = None;
-    let mut last_hid_check = Instant::now();
-    let mut read_buf = [0u8; 256];
+    emit: F,
+}
 
-    let push_state = |snapshot: &Arc<Mutex<SerialStateSnapshot>>,
-                      emit: &mut F,
-                      next: SerialStateSnapshot| {
-        *snapshot.lock() = next.clone();
-        emit(SerialEvent::StateChanged(next));
-    };
+impl<F: FnMut(SerialEvent) + Send + 'static> SerialWorker<F> {
+    fn push_state(&mut self, next: SerialStateSnapshot) {
+        *self.snapshot.lock() = next.clone();
+        (self.emit)(SerialEvent::StateChanged(next));
+    }
 
-    let close_port = |port: &mut Option<Box<dyn SerialPort>>,
-                      proto: &mut ProtocolState,
-                      reset_deadline: &mut Option<Instant>,
-                      sync_deadline: &mut Option<Instant>| {
-        if let Some(mut p) = port.take() {
-            if proto.ready {
-                let pkt = input::controller_packet(input::NO_INPUT);
-                let _ = p.write_all(&pkt);
+    fn close_port(&mut self) {
+        if let Some(mut p) = self.port.take() {
+            if self.proto.ready {
+                let _ = p.write_all(&input::controller_packet(input::NO_INPUT));
                 let _ = p.flush();
             }
-            if proto.startup_phase == StartupPhase::ResetHeld {
+            if self.proto.startup_phase == StartupPhase::ResetHeld {
                 let _ = p.write_request_to_send(false);
             }
         }
-        proto.reset();
-        *reset_deadline = None;
-        *sync_deadline = None;
-    };
+        self.proto.reset();
+        self.reset_deadline = None;
+        self.sync_deadline = None;
+    }
 
-    let fail = |port: &mut Option<Box<dyn SerialPort>>,
-                proto: &mut ProtocolState,
-                reset_deadline: &mut Option<Instant>,
-                sync_deadline: &mut Option<Instant>,
-                snapshot: &Arc<Mutex<SerialStateSnapshot>>,
-                emit: &mut F,
-                code: &str,
-                detail: Option<String>| {
-        close_port(port, proto, reset_deadline, sync_deadline);
+    fn fail(&mut self, code: &str, detail: Option<String>) {
+        self.close_port();
         let msg = detail.clone().unwrap_or_else(|| code.to_string());
-        push_state(
-            snapshot,
-            emit,
-            SerialStateSnapshot {
-                connecting: false,
-                ready: false,
-                hid_active: false,
-                reset_unavailable: false,
-                status_code: code.to_string(),
-                status_detail: detail,
-                error: Some(msg.clone()),
-            },
-        );
-        emit(SerialEvent::Failed(msg));
-    };
+        self.push_state(SerialStateSnapshot {
+            connecting: false,
+            ready: false,
+            hid_active: false,
+            reset_unavailable: false,
+            status_code: code.to_string(),
+            status_detail: detail,
+            error: Some(msg.clone()),
+        });
+        (self.emit)(SerialEvent::Failed(msg));
+    }
 
-    let begin_handshake = |port: &mut Option<Box<dyn SerialPort>>,
-                           proto: &mut ProtocolState,
-                           sync_deadline: &mut Option<Instant>,
-                           snapshot: &Arc<Mutex<SerialStateSnapshot>>,
-                           emit: &mut F| {
-        let Some(p) = port.as_mut() else {
+    fn begin_handshake(&mut self) {
+        let Some(p) = self.port.as_mut() else {
             return;
         };
-        proto.startup_phase = StartupPhase::Idle;
-        proto.stage = HandshakeStage::WaitFirstFf;
-        proto.response_buf.clear();
-        proto.reply_deadline = None;
+        self.proto.startup_phase = StartupPhase::Idle;
+        self.proto.stage = HandshakeStage::WaitFirstFf;
+        self.proto.response_buf.clear();
+        self.proto.reply_deadline = None;
         let _ = p.clear(ClearBuffer::Input);
-        *sync_deadline = Some(Instant::now() + Duration::from_millis(SYNC_TIMEOUT_MS));
-        let status_code = if proto.reset_unavailable {
+        self.sync_deadline = Some(Instant::now() + Duration::from_millis(SYNC_TIMEOUT_MS));
+        let status_code = if self.proto.reset_unavailable {
             "connecting_no_reset"
         } else {
             "connecting"
         };
-        push_state(
-            snapshot,
-            emit,
-            SerialStateSnapshot {
-                connecting: true,
-                ready: false,
-                hid_active: false,
-                reset_unavailable: proto.reset_unavailable,
-                status_code: status_code.into(),
-                status_detail: None,
-                error: None,
-            },
-        );
-        if let Err(e) = p.write_all(&[0xff; 10]) {
-            let err = e.to_string();
-            let _ = p;
-            fail_write_err(err, port, proto, sync_deadline, snapshot, emit);
-        } else {
-            let _ = p.flush();
+        let reset_unavailable = self.proto.reset_unavailable;
+        self.push_state(SerialStateSnapshot {
+            connecting: true,
+            ready: false,
+            hid_active: false,
+            reset_unavailable,
+            status_code: status_code.into(),
+            status_detail: None,
+            error: None,
+        });
+        let write_err = self.port.as_mut().and_then(|p| {
+            p.write_all(&[0xff; 10])
+                .err()
+                .map(|e| e.to_string())
+                .or_else(|| {
+                    let _ = p.flush();
+                    None
+                })
+        });
+        if let Some(err) = write_err {
+            self.fail("write_failed", Some(err));
         }
+    }
+
+    fn open_port(&mut self, name: &str) {
+        if self.proto.connecting {
+            return;
+        }
+        self.close_port();
+        self.proto.connecting = true;
+        self.push_state(SerialStateSnapshot {
+            connecting: true,
+            ready: false,
+            hid_active: false,
+            reset_unavailable: false,
+            status_code: "restarting".into(),
+            status_detail: None,
+            error: None,
+        });
+
+        let mut p = match serialport::new(name, BAUD_RATE)
+            .data_bits(DataBits::Eight)
+            .parity(Parity::None)
+            .stop_bits(StopBits::One)
+            .flow_control(FlowControl::None)
+            .timeout(Duration::from_millis(10))
+            .open()
+        {
+            Ok(p) => p,
+            Err(e) => return self.fail("open_failed", Some(e.to_string())),
+        };
+
+        // Keep DTR deasserted so GPIO0 is not held in download mode.
+        match p
+            .write_data_terminal_ready(false)
+            .and_then(|()| p.write_request_to_send(true))
+        {
+            Ok(()) => {
+                self.proto.startup_phase = StartupPhase::ResetHeld;
+                self.reset_deadline = Some(Instant::now() + Duration::from_millis(RESET_HOLD_MS));
+                self.port = Some(p);
+            }
+            Err(e) if is_unsupported_control_error(&e) => {
+                self.proto.reset_unavailable = true;
+                self.port = Some(p);
+                self.begin_handshake();
+            }
+            Err(e) => {
+                drop(p);
+                self.fail("reset_failed", Some(e.to_string()));
+            }
+        }
+    }
+
+    fn handle_command(&mut self, cmd: SerialCommand) -> bool {
+        match cmd {
+            SerialCommand::Open(name) => self.open_port(&name),
+            SerialCommand::Close => {
+                self.close_port();
+                self.push_state(SerialStateSnapshot::default());
+            }
+            SerialCommand::CloseAndAck(ack) => {
+                self.close_port();
+                self.push_state(SerialStateSnapshot::default());
+                let _ = ack.send(());
+            }
+            SerialCommand::SendAction(action) => {
+                if self.proto.ready {
+                    let write_err = self.port.as_mut().and_then(|p| {
+                        p.write_all(&input::controller_packet(action))
+                            .err()
+                            .map(|e| e.to_string())
+                    });
+                    if let Some(err) = write_err {
+                        self.fail("write_failed", Some(err));
+                    }
+                }
+            }
+            SerialCommand::Shutdown => {
+                self.close_port();
+                return true;
+            }
+        }
+        false
+    }
+}
+
+fn serial_worker<F: FnMut(SerialEvent) + Send + 'static>(
+    rx: mpsc::Receiver<SerialCommand>,
+    snapshot: Arc<Mutex<SerialStateSnapshot>>,
+    emit: F,
+) {
+    let mut w = SerialWorker {
+        port: None,
+        proto: ProtocolState::new(),
+        reset_deadline: None,
+        sync_deadline: None,
+        snapshot,
+        emit,
     };
+    let mut last_hid_check = Instant::now();
+    let mut read_buf = [0u8; 256];
 
     loop {
-        let wait_timeout = if port.is_some() {
+        let wait_timeout = if w.port.is_some() {
             Duration::from_millis(10)
         } else {
             Duration::from_millis(200)
         };
 
-        let mut handle_command = |cmd: SerialCommand| -> bool {
-            match cmd {
-                SerialCommand::Open(name) => {
-                    if proto.connecting {
-                        return false;
-                    }
-                    close_port(&mut port, &mut proto, &mut reset_deadline, &mut sync_deadline);
-                    proto.connecting = true;
-                    push_state(
-                        &snapshot,
-                        &mut emit,
-                        SerialStateSnapshot {
-                            connecting: true,
-                            ready: false,
-                            hid_active: false,
-                            reset_unavailable: false,
-                            status_code: "restarting".into(),
-                            status_detail: None,
-                            error: None,
-                        },
-                    );
-
-                    match serialport::new(&name, BAUD_RATE)
-                        .data_bits(DataBits::Eight)
-                        .parity(Parity::None)
-                        .stop_bits(StopBits::One)
-                        .flow_control(FlowControl::None)
-                        .timeout(Duration::from_millis(10))
-                        .open()
-                    {
-                        Ok(mut p) => {
-                            // Keep DTR deasserted so GPIO0 is not held in download mode.
-                            let dtr_res = p.write_data_terminal_ready(false);
-                            let rts_res = p.write_request_to_send(true);
-                            match dtr_res.and(rts_res) {
-                                Ok(()) => {
-                                    proto.startup_phase = StartupPhase::ResetHeld;
-                                    reset_deadline =
-                                        Some(Instant::now() + Duration::from_millis(RESET_HOLD_MS));
-                                    port = Some(p);
-                                }
-                                Err(e) if is_unsupported_control_error(&e) => {
-                                    proto.reset_unavailable = true;
-                                    port = Some(p);
-                                    begin_handshake(
-                                        &mut port,
-                                        &mut proto,
-                                        &mut sync_deadline,
-                                        &snapshot,
-                                        &mut emit,
-                                    );
-                                }
-                                Err(e) => {
-                                    drop(p);
-                                    fail(
-                                        &mut port,
-                                        &mut proto,
-                                        &mut reset_deadline,
-                                        &mut sync_deadline,
-                                        &snapshot,
-                                        &mut emit,
-                                        "reset_failed",
-                                        Some(e.to_string()),
-                                    );
-                                }
-                            }
-                        }
-                        Err(e) => {
-                            fail(
-                                &mut port,
-                                &mut proto,
-                                &mut reset_deadline,
-                                &mut sync_deadline,
-                                &snapshot,
-                                &mut emit,
-                                "open_failed",
-                                Some(e.to_string()),
-                            );
-                        }
-                    }
-                }
-                SerialCommand::Close => {
-                    close_port(&mut port, &mut proto, &mut reset_deadline, &mut sync_deadline);
-                    push_state(&snapshot, &mut emit, SerialStateSnapshot::default());
-                }
-                SerialCommand::CloseAndAck(ack) => {
-                    close_port(&mut port, &mut proto, &mut reset_deadline, &mut sync_deadline);
-                    push_state(&snapshot, &mut emit, SerialStateSnapshot::default());
-                    let _ = ack.send(());
-                }
-                SerialCommand::SendAction(action) => {
-                    if proto.ready {
-                        if let Some(p) = port.as_mut() {
-                            let pkt = input::controller_packet(action);
-                            if let Err(e) = p.write_all(&pkt) {
-                                let err = e.to_string();
-                                fail(
-                                    &mut port,
-                                    &mut proto,
-                                    &mut reset_deadline,
-                                    &mut sync_deadline,
-                                    &snapshot,
-                                    &mut emit,
-                                    "write_failed",
-                                    Some(err),
-                                );
-                            }
-                        }
-                    }
-                }
-                SerialCommand::Shutdown => {
-                    close_port(&mut port, &mut proto, &mut reset_deadline, &mut sync_deadline);
-                    return true;
-                }
-            }
-            false
-        };
-
         match rx.recv_timeout(wait_timeout) {
             Ok(cmd) => {
-                if handle_command(cmd) {
+                if w.handle_command(cmd) {
                     break;
                 }
                 while let Ok(extra) = rx.try_recv() {
-                    if handle_command(extra) {
+                    if w.handle_command(extra) {
                         return;
                     }
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => {
-                close_port(&mut port, &mut proto, &mut reset_deadline, &mut sync_deadline);
+                w.close_port();
                 break;
             }
         }
 
         let now = Instant::now();
 
-        // Advance auto-reset startup timer.
-        if let Some(deadline) = reset_deadline {
+        if let Some(deadline) = w.reset_deadline {
             if now >= deadline {
-                reset_deadline = None;
-                match proto.startup_phase {
+                w.reset_deadline = None;
+                match w.proto.startup_phase {
                     StartupPhase::ResetHeld => {
-                        if let Some(p) = port.as_mut() {
-                            if let Err(e) = p.write_request_to_send(false) {
-                                let err = e.to_string();
-                                fail(
-                                    &mut port,
-                                    &mut proto,
-                                    &mut reset_deadline,
-                                    &mut sync_deadline,
-                                    &snapshot,
-                                    &mut emit,
-                                    "reset_release_failed",
-                                    Some(err),
-                                );
-                                continue;
-                            }
+                        let rel_err = w
+                            .port
+                            .as_mut()
+                            .and_then(|p| p.write_request_to_send(false).err().map(|e| e.to_string()));
+                        if let Some(err) = rel_err {
+                            w.fail("reset_release_failed", Some(err));
+                            continue;
                         }
-                        proto.startup_phase = StartupPhase::BootWait;
-                        reset_deadline = Some(now + Duration::from_millis(BOOT_WAIT_MS));
+                        w.proto.startup_phase = StartupPhase::BootWait;
+                        w.reset_deadline = Some(now + Duration::from_millis(BOOT_WAIT_MS));
                     }
-                    StartupPhase::BootWait => {
-                        begin_handshake(
-                            &mut port,
-                            &mut proto,
-                            &mut sync_deadline,
-                            &snapshot,
-                            &mut emit,
-                        );
-                    }
+                    StartupPhase::BootWait => w.begin_handshake(),
                     StartupPhase::Idle => {}
                 }
             }
         }
 
-        // Check handshake timeout.
-        if let Some(deadline) = sync_deadline {
-            if now >= deadline && proto.connecting && !proto.ready {
-                let code = if proto.reset_unavailable {
+        if let Some(deadline) = w.sync_deadline {
+            if now >= deadline && w.proto.connecting && !w.proto.ready {
+                let code = if w.proto.reset_unavailable {
                     "timeout_no_reset"
                 } else {
                     "timeout"
                 };
-                fail(
-                    &mut port,
-                    &mut proto,
-                    &mut reset_deadline,
-                    &mut sync_deadline,
-                    &snapshot,
-                    &mut emit,
-                    code,
-                    None,
-                );
+                w.fail(code, None);
                 continue;
             }
         }
 
-        // Poll incoming bytes from open serial port.
-        if let Some(p) = port.as_mut() {
+        if let Some(p) = w.port.as_mut() {
             match p.read(&mut read_buf) {
-                Ok(n) if n > 0 => {
-                    let step = proto.on_bytes(&read_buf[..n], now);
-                    match step {
-                        ProtocolStep::HidChanged(active) => {
-                            push_state(
-                                &snapshot,
-                                &mut emit,
-                                SerialStateSnapshot {
-                                    connecting: false,
-                                    ready: true,
-                                    hid_active: active,
-                                    reset_unavailable: proto.reset_unavailable,
-                                    status_code: if active {
-                                        "hid_active".into()
-                                    } else {
-                                        "waiting_pair".into()
-                                    },
-                                    status_detail: None,
-                                    error: None,
-                                },
-                            );
-                        }
-                        ProtocolStep::RejectPacket => {
-                            fail(
-                                &mut port,
-                                &mut proto,
-                                &mut reset_deadline,
-                                &mut sync_deadline,
-                                &snapshot,
-                                &mut emit,
-                                "packet_rejected",
-                                None,
-                            );
-                            continue;
-                        }
-                        _ => {}
+                Ok(n) if n > 0 => match w.proto.on_bytes(&read_buf[..n], now) {
+                    ProtocolStep::HidChanged(active) => {
+                        w.push_state(SerialStateSnapshot {
+                            connecting: false,
+                            ready: true,
+                            hid_active: active,
+                            reset_unavailable: w.proto.reset_unavailable,
+                            status_code: if active { "hid_active" } else { "waiting_pair" }.into(),
+                            status_detail: None,
+                            error: None,
+                        });
                     }
-                }
+                    ProtocolStep::RejectPacket => {
+                        w.fail("packet_rejected", None);
+                        continue;
+                    }
+                    _ => {}
+                },
                 Ok(_) => {}
                 Err(ref e) if e.kind() == io::ErrorKind::TimedOut => {}
                 Err(e) => {
-                    let err = e.to_string();
-                    fail(
-                        &mut port,
-                        &mut proto,
-                        &mut reset_deadline,
-                        &mut sync_deadline,
-                        &snapshot,
-                        &mut emit,
-                        "serial_error",
-                        Some(err),
-                    );
+                    w.fail("serial_error", Some(e.to_string()));
                     continue;
                 }
             }
         }
 
-        // Poll non-restarting 75 ms handshake reply timer.
-        match proto.poll_reply(now) {
+        match w.proto.poll_reply(now) {
             ProtocolStep::Write(data) => {
-                if let Some(p) = port.as_mut() {
-                    if let Err(e) = p.write_all(data) {
-                        let err = e.to_string();
-                        fail(
-                            &mut port,
-                            &mut proto,
-                            &mut reset_deadline,
-                            &mut sync_deadline,
-                            &snapshot,
-                            &mut emit,
-                            "write_failed",
-                            Some(err),
-                        );
-                        continue;
-                    }
-                    let _ = p.flush();
+                let write_err = w.port.as_mut().and_then(|p| {
+                    p.write_all(data)
+                        .err()
+                        .map(|e| e.to_string())
+                        .or_else(|| {
+                            let _ = p.flush();
+                            None
+                        })
+                });
+                if let Some(err) = write_err {
+                    w.fail("write_failed", Some(err));
+                    continue;
                 }
             }
             ProtocolStep::BecameReady { remaining_hid_bytes } => {
-                sync_deadline = None;
-                if let Some(p) = port.as_mut() {
-                    let neutral = input::controller_packet(input::NO_INPUT);
-                    let _ = p.write_all(&neutral);
+                w.sync_deadline = None;
+                if let Some(p) = w.port.as_mut() {
+                    let _ = p.write_all(&input::controller_packet(input::NO_INPUT));
                     let _ = p.flush();
                 }
                 let code = if remaining_hid_bytes {
                     "hid_active"
-                } else if proto.reset_unavailable {
+                } else if w.proto.reset_unavailable {
                     "ready_no_reset"
                 } else {
                     "ready"
                 };
-                push_state(
-                    &snapshot,
-                    &mut emit,
-                    SerialStateSnapshot {
-                        connecting: false,
-                        ready: true,
-                        hid_active: proto.hid_active,
-                        reset_unavailable: proto.reset_unavailable,
-                        status_code: code.into(),
-                        status_detail: None,
-                        error: None,
-                    },
-                );
+                w.push_state(SerialStateSnapshot {
+                    connecting: false,
+                    ready: true,
+                    hid_active: w.proto.hid_active,
+                    reset_unavailable: w.proto.reset_unavailable,
+                    status_code: code.into(),
+                    status_detail: None,
+                    error: None,
+                });
             }
             ProtocolStep::RejectPacket => {
-                fail(
-                    &mut port,
-                    &mut proto,
-                    &mut reset_deadline,
-                    &mut sync_deadline,
-                    &snapshot,
-                    &mut emit,
-                    "packet_rejected",
-                    None,
-                );
+                w.fail("packet_rejected", None);
                 continue;
             }
             _ => {}
         }
 
-        // HID activity watchdog every 250 ms.
         if now.saturating_duration_since(last_hid_check)
             >= Duration::from_millis(HID_CHECK_INTERVAL_MS)
         {
             last_hid_check = now;
-            if proto.check_hid_watchdog(now) {
-                push_state(
-                    &snapshot,
-                    &mut emit,
-                    SerialStateSnapshot {
-                        connecting: false,
-                        ready: true,
-                        hid_active: false,
-                        reset_unavailable: proto.reset_unavailable,
-                        status_code: "hid_lost".into(),
-                        status_detail: None,
-                        error: None,
-                    },
-                );
-                emit(SerialEvent::HidLost);
+            if w.proto.check_hid_watchdog(now) {
+                w.push_state(SerialStateSnapshot {
+                    connecting: false,
+                    ready: true,
+                    hid_active: false,
+                    reset_unavailable: w.proto.reset_unavailable,
+                    status_code: "hid_lost".into(),
+                    status_detail: None,
+                    error: None,
+                });
+                (w.emit)(SerialEvent::HidLost);
             }
         }
     }
-}
-
-fn fail_write_err<F>(
-    err: String,
-    port: &mut Option<Box<dyn SerialPort>>,
-    proto: &mut ProtocolState,
-    sync_deadline: &mut Option<Instant>,
-    snapshot: &Arc<Mutex<SerialStateSnapshot>>,
-    emit: &mut F,
-) where
-    F: FnMut(SerialEvent) + Send + 'static,
-{
-    port.take();
-    proto.reset();
-    *sync_deadline = None;
-    let next = SerialStateSnapshot {
-        connecting: false,
-        ready: false,
-        hid_active: false,
-        reset_unavailable: false,
-        status_code: "write_failed".into(),
-        status_detail: Some(err.clone()),
-        error: Some(err.clone()),
-    };
-    *snapshot.lock() = next.clone();
-    emit(SerialEvent::StateChanged(next));
-    emit(SerialEvent::Failed(err));
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useWorkbenchStore } from "../store/useWorkbenchStore";
-import { api, isTauriRuntime } from "../lib/tauri";
+import { api } from "../lib/tauri";
 import type { LanguagePreference, ThemePreference } from "../lib/types";
 import { formatText, getDict, resolveLanguage } from "../i18n";
 
@@ -37,7 +37,6 @@ export function HeaderBar() {
   const isDrawing = drawingState === "running" || drawingState === "paused";
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -52,27 +51,10 @@ export function HeaderBar() {
   const handleImportFile = async () => {
     if (isDrawing) return;
     setMenuOpen(false);
-    if (isTauriRuntime()) {
-      const path = await api.pickImageDialog(t.importImage);
-      if (!path) return;
-      try {
-        const payload = await api.importImagePath(path);
-        applyLoadedImage(payload, false);
-      } catch (err) {
-        showToast(formatText(t.importFailed, { error: String(err) }), "error");
-      }
-    } else {
-      fileInputRef.current?.click();
-    }
-  };
-
-  const handleBrowserFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+    const path = await api.pickImageDialog(t.importImage);
+    if (!path) return;
     try {
-      const buf = new Uint8Array(await file.arrayBuffer());
-      const payload = await api.importImageBytes(buf, file.name);
+      const payload = await api.importImagePath(path);
       applyLoadedImage(payload, false);
     } catch (err) {
       showToast(formatText(t.importFailed, { error: String(err) }), "error");
@@ -81,35 +63,13 @@ export function HeaderBar() {
 
   const handleExport = async () => {
     if (!finalBitmap || processing) return;
-    if (isTauriRuntime()) {
-      const path = await api.savePngDialog(t.exportPng);
-      if (!path) return;
-      try {
-        await api.exportPng(path);
-        showToast(formatText(t.exportSuccess, { path }), "success");
-      } catch (err) {
-        showToast(formatText(t.exportFailed, { error: String(err) }), "error");
-      }
-    } else {
-      // Browser fallback PNG download
-      const canvas = document.createElement("canvas");
-      canvas.width = 320;
-      canvas.height = 120;
-      const ctx = canvas.getContext("2d")!;
-      const imgData = ctx.createImageData(320, 120);
-      for (let i = 0; i < finalBitmap.length; i++) {
-        const v = finalBitmap[i];
-        imgData.data[i * 4] = v;
-        imgData.data[i * 4 + 1] = v;
-        imgData.data[i * 4 + 2] = v;
-        imgData.data[i * 4 + 3] = 255;
-      }
-      ctx.putImageData(imgData, 0, 0);
-      const a = document.createElement("a");
-      a.download = "drawing.png";
-      a.href = canvas.toDataURL("image/png");
-      a.click();
-      showToast(formatText(t.exportSuccess, { path: "drawing.png" }), "success");
+    const path = await api.savePngDialog(t.exportPng);
+    if (!path) return;
+    try {
+      await api.exportPng(path);
+      showToast(formatText(t.exportSuccess, { path }), "success");
+    } catch (err) {
+      showToast(formatText(t.exportFailed, { error: String(err) }), "error");
     }
   };
 
@@ -138,14 +98,6 @@ export function HeaderBar() {
         className="pointer-events-none absolute -top-10 left-28 h-28 w-28 select-none opacity-15"
       />
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*,.svg"
-        className="hidden"
-        onChange={handleBrowserFile}
-      />
-
       {/* Brand */}
       <div className="relative flex items-center gap-2.5">
         <div
@@ -159,18 +111,7 @@ export function HeaderBar() {
           <img src="/art/squid-yellow.svg" alt="" className="h-7 w-7 object-contain" />
         </div>
         <div className="leading-tight">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[16px] font-black tracking-tight">AutoSplatoon</span>
-            <span
-              className="rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider"
-              style={{
-                backgroundColor: "var(--ink-purple)",
-                color: "#fff",
-              }}
-            >
-              Rust
-            </span>
-          </div>
+          <div className="text-[16px] font-black tracking-tight">AutoSplatoon</div>
           <div className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>
             {t.appSubtitle}
           </div>

@@ -10,7 +10,7 @@ import { ManualControlModal } from "./components/ManualControlModal";
 import { FlashFirmwareModal } from "./components/FlashFirmwareModal";
 import { QuickGuideModal } from "./components/QuickGuideModal";
 import { useWorkbenchStore } from "./store/useWorkbenchStore";
-import { api, isTauriRuntime } from "./lib/tauri";
+import { api } from "./lib/tauri";
 import { formatText, getDict, resolveLanguage } from "./i18n";
 
 export default function App() {
@@ -43,27 +43,32 @@ export default function App() {
     void api.onDrawingState(handleDrawingState).then((u) => unsubs.push(u));
     void api.onFlashProgress(handleFlashProgress).then((u) => unsubs.push(u));
 
-    if (isTauriRuntime()) {
-      void getCurrentWebview()
-        .onDragDropEvent(async (event) => {
-          if (event.payload.type === "enter" || event.payload.type === "over") {
-            setIsDraggingFile(true);
-          } else if (event.payload.type === "leave") {
-            setIsDraggingFile(false);
-          } else if (event.payload.type === "drop") {
-            setIsDraggingFile(false);
-            const path = event.payload.paths?.[0];
-            if (!path) return;
-            try {
-              const payload = await api.importImagePath(path);
-              applyLoadedImage(payload, false);
-            } catch (err) {
-              showToast(formatText(getDict(resolveLanguage(useWorkbenchStore.getState().settings.language)).importFailed, { error: String(err) }), "error");
-            }
+    void getCurrentWebview()
+      .onDragDropEvent(async (event) => {
+        if (event.payload.type === "enter" || event.payload.type === "over") {
+          setIsDraggingFile(true);
+        } else if (event.payload.type === "leave") {
+          setIsDraggingFile(false);
+        } else if (event.payload.type === "drop") {
+          setIsDraggingFile(false);
+          const path = event.payload.paths?.[0];
+          if (!path) return;
+          try {
+            const payload = await api.importImagePath(path);
+            applyLoadedImage(payload, false);
+          } catch (err) {
+            showToast(
+              formatText(
+                getDict(resolveLanguage(useWorkbenchStore.getState().settings.language))
+                  .importFailed,
+                { error: String(err) },
+              ),
+              "error",
+            );
           }
-        })
-        .then((u) => unsubs.push(u));
-    }
+        }
+      })
+      .then((u) => unsubs.push(u));
 
     return () => {
       unsubs.forEach((u) => u());
@@ -118,15 +123,6 @@ export default function App() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden" style={{ backgroundColor: "var(--bg-app)", color: "var(--text-primary)" }}>
-      {!isTauriRuntime() && (
-        <div
-          className="px-3 py-1 text-center text-[11px] font-bold"
-          style={{ backgroundColor: "var(--ink-purple)", color: "#ffffff" }}
-        >
-          {t.mockBanner}
-        </div>
-      )}
-
       <HeaderBar />
 
       {/* Responsive main workspace */}

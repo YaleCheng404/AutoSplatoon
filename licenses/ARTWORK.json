@@ -45,32 +45,12 @@
     "use": "Gallery decoration and ink example"
   },
   {
-    "file": "pattern-lines.png",
-    "source": "https://opengameart.org/content/pattern-pack",
-    "archive_member": "PNG/Default size/pattern03.png",
-    "author": "Kenney",
-    "license": "CC0-1.0",
-    "original_sha256": "565ca5e3266b31242435ec7cb6760e3c1899784e6b4c4fd0464c7e3bfbe2650c",
-    "changes": "Copied from the author-published archive.",
-    "use": "Low opacity banner and gallery texture"
-  },
-  {
-    "file": "pattern-dots.png",
-    "source": "https://opengameart.org/content/pattern-pack",
-    "archive_member": "PNG/Default size/pattern71.png",
-    "author": "Kenney",
-    "license": "CC0-1.0",
-    "original_sha256": "6345534816f0eda148e444060c96c996c549948c3cab447eb71bc5cfd68b3f9b",
-    "changes": "Copied from the author-published archive.",
-    "use": "Low opacity banner and gallery texture"
-  },
-  {
     "file": "pad-outline.svg",
     "source": "https://splatoonwiki.org/wiki/File:Pro_Icon_Controller_Outline.svg",
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "32cab388317647e3b5c56a464b7972fd396569fe172cfadba968b7403e37d387",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -79,7 +59,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "dcf9be96c989c4542923aff0929f101745c0641b7d6b88680028d3cb28255b32",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -88,7 +68,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "4da954a0745650614b1030454f1068472cf6537b9b837fddc069a786d127c128",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -97,7 +77,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "e71a933161c955290872a5261695162289dcfba55314aedf6e6600987d34f863",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -106,7 +86,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "e44c28cab18cea3c3e73bdcfd5cba10818a6a026bf753ccfceef95a565f1693d",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -115,7 +95,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "a317f3dadb553af418ce6a7b64b67531a7e907aeb0d5e1ceb91c8d6c69ef9d74",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -124,7 +104,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "d1eac3f24fc083d4c487b6e3102131694b52db0df7d48c1540466de1d7272e1c",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -133,7 +113,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "aee4cb5f2a4a6836c0ba28a43d38d3f6f9a8dfbc8e1219dec4de8b1d3a63381b",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -142,7 +122,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "33890ca40745c09beb5157f6da1deb3073be3504dc3b2299e1b0311dc6887f37",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -151,7 +131,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "da59544f628fb803d03883a3d24395d5dac5563fc9d5451d6cda4b8b4a51d385",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {
@@ -160,7 +140,7 @@
     "author": "Zacksly",
     "license": "CC-BY-3.0",
     "original_sha256": "466561b8be767f73c8f6047da00707212fbc72d13c021ac6470c9b698f95b0f1",
-    "changes": "Filename adapted; display sizes set by Qt.",
+    "changes": "Filename adapted.",
     "use": "Controller dialog and/or controller-line example"
   },
   {

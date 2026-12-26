@@ -1,35 +1,18 @@
-import { useRef, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { useWorkbenchStore } from "../store/useWorkbenchStore";
-import { api, isTauriRuntime } from "../lib/tauri";
+import { api } from "../lib/tauri";
 import { formatText, getDict, resolveLanguage } from "../i18n";
 
 export function SampleGallery() {
   const { settings, samples, loadSample, applyLoadedImage, showToast } = useWorkbenchStore();
   const lang = resolveLanguage(settings.language);
   const t = getDict(lang);
-  const [dragging, setDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pickFile = async () => {
-    if (isTauriRuntime()) {
-      const path = await api.pickImageDialog(t.importImage);
-      if (!path) return;
-      try {
-        const payload = await api.importImagePath(path);
-        applyLoadedImage(payload, false);
-      } catch (err) {
-        showToast(formatText(t.importFailed, { error: String(err) }), "error");
-      }
-    } else {
-      fileInputRef.current?.click();
-    }
-  };
-
-  const handleBrowserFile = async (file: File) => {
+    const path = await api.pickImageDialog(t.importImage);
+    if (!path) return;
     try {
-      const buf = new Uint8Array(await file.arrayBuffer());
-      const payload = await api.importImageBytes(buf, file.name);
+      const payload = await api.importImagePath(path);
       applyLoadedImage(payload, false);
     } catch (err) {
       showToast(formatText(t.importFailed, { error: String(err) }), "error");
@@ -77,18 +60,6 @@ export function SampleGallery() {
         className="pointer-events-none absolute -bottom-12 -left-10 h-52 w-52 select-none opacity-15"
       />
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*,.svg"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) void handleBrowserFile(f);
-        }}
-      />
-
       <div className="relative z-10 w-full max-w-3xl">
         {/* Heading */}
         <div className="mb-5 text-center sm:text-left">
@@ -111,41 +82,27 @@ export function SampleGallery() {
           </p>
         </div>
 
-        {/* Drag-and-drop dropzone */}
         <button
           type="button"
           onClick={pickFile}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            const f = e.dataTransfer.files?.[0];
-            if (f) void handleBrowserFile(f);
-          }}
-          className="mb-6 flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-7 transition-all"
+          className="mb-6 flex w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-7 transition-all hover:border-[var(--ink-lime)]"
           style={{
-            borderColor: dragging ? "var(--ink-lime)" : "var(--ink-purple)",
-            backgroundColor: dragging ? "var(--bg-hover)" : "var(--bg-surface)",
-            boxShadow: dragging ? "var(--shadow-sticker-lime)" : "var(--shadow-sticker)",
+            borderColor: "var(--ink-purple)",
+            backgroundColor: "var(--bg-surface)",
+            boxShadow: "var(--shadow-sticker)",
           }}
         >
           <div
             className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl border-2"
             style={{
-              backgroundColor: dragging ? "var(--ink-lime)" : "var(--ink-purple)",
+              backgroundColor: "var(--ink-purple)",
               borderColor: "#14131d",
-              color: dragging ? "#14131d" : "#ffffff",
+              color: "#ffffff",
             }}
           >
             <UploadCloud className="h-6 w-6" />
           </div>
-          <div className="text-[14px] font-extrabold">
-            {dragging ? t.dropActiveTitle : t.dropzoneTitle}
-          </div>
+          <div className="text-[14px] font-extrabold">{t.dropzoneTitle}</div>
           <div className="mt-0.5 text-[11.5px] font-medium" style={{ color: "var(--text-muted)" }}>
             {t.dropzoneHint}
           </div>

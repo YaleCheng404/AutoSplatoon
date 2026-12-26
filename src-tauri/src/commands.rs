@@ -111,11 +111,9 @@ fn store_loaded_image(
         return Err("Cannot change image while drawing is running".into());
     }
     *state.source_image.lock() = Some(loaded);
-    *state.last_transform.lock() = Some(payload.default_transform);
     state.last_edits.lock().clear();
     *state.base_bitmap.lock() = None;
     *state.final_bitmap.lock() = None;
-    *state.current_plan.lock() = None;
     Ok(payload)
 }
 
@@ -149,24 +147,6 @@ pub async fn import_image_path(path: String, state: State<'_, AppState>) -> Resu
             .to_string();
         let loaded = LoadedImage::from_path(p).map_err(|e| e.to_string())?;
         prepare_loaded_image(loaded, label)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    store_loaded_image(&state, loaded, payload)
-}
-
-#[tauri::command]
-pub async fn import_image_bytes(
-    bytes: Vec<u8>,
-    name: Option<String>,
-    state: State<'_, AppState>,
-) -> Result<LoadedImagePayload, String> {
-    if state.player.is_running() {
-        return Err("Cannot change image while drawing is running".into());
-    }
-    let (loaded, payload) = tauri::async_runtime::spawn_blocking(move || {
-        let loaded = LoadedImage::from_bytes(&bytes).map_err(|e| e.to_string())?;
-        prepare_loaded_image(loaded, name.unwrap_or_else(|| "image".into()))
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -212,11 +192,9 @@ pub async fn process_composition(
     let base_bitmap_b64 = BASE64.encode(&base_bitmap);
     let final_bitmap_b64 = BASE64.encode(&final_bitmap);
 
-    *state.last_transform.lock() = Some(transform);
     *state.base_bitmap.lock() = Some(base_bitmap);
     *state.final_bitmap.lock() = Some(final_bitmap);
     *state.last_edits.lock() = edits;
-    *state.current_plan.lock() = Some(plan);
 
     Ok(ProcessPayload {
         base_bitmap_b64,
@@ -260,7 +238,6 @@ pub fn recompute_plan(
     .map_err(|e| e.to_string())?;
     let summary = plan.summary();
     *state.final_bitmap.lock() = Some(final_bitmap);
-    *state.current_plan.lock() = Some(plan);
     Ok(summary)
 }
 
@@ -339,7 +316,6 @@ pub fn start_drawing(
     )
     .map_err(|e| e.to_string())?;
     let summary = plan.summary();
-    *state.current_plan.lock() = Some(plan.clone());
     state.player.start(plan);
     let _ = app.emit(
         "drawing:state",

@@ -1,21 +1,32 @@
-# AutoSplatoon (Rust + Tauri v2)
+# AutoSplatoon
 
 English | [简体中文](README.zh-CN.md)
 
-AutoSplatoon turns images into **320 × 120 black-and-white Splatoon plaza posts** and drives an **original ESP32** running UARTSwitchCon 1.2 over UART to draw them on Nintendo Switch.
+AutoSplatoon converts images into 320 × 120 black-and-white Splatoon plaza posts and drives an original ESP32 running UARTSwitchCon 1.2 over UART to draw them on Nintendo Switch.
 
-This branch (`feat/rust-migration`) migrates the desktop application from C++/Qt/OpenCV/esptool to a **pure-Rust core + Tauri v2 + React/Tailwind** studio:
+## Features
 
-- **Zero C++ / OpenCV / Python / external `esptool` runtime dependencies**
-- **Bold Splatoon Graffiti Studio UI**: responsive light/dark/high-contrast themes, collapsible inspector drawer on narrow windows, live zh-CN / English switching (no restart), and full `Reduce motion` support
-- **Curated high-clarity 1-bit filters** (`image` + `fast_image_resize` + `imageproc` + `resvg`): **Line Art**, **XDoG Ink**, **Threshold (with Auto Otsu)**, **Atkinson Dither**, and **Halftone (Bayer 4×4 / 8×8)**, plus pre-binarization **Brightness / Contrast / Sharpen**, **Denoise**, **Line Width**, and **Invert**
-- **Enhanced canvas workbench**: **Preview / Composition / Split Compare** modes, drag-and-drop image import, pixel grid overlay, **1px Black Pen / White Eraser touch-up with Undo/Redo**, and a live `(row, column)` drawing cursor indicator
-- **Built-in pure-Rust firmware flasher**: official Espressif `espflash` crate with compile-time SHA-256 verification of `firmware/PRO-UART0.bin`
-- **Multi-platform CI**: Windows (NSIS installer + portable ZIP), macOS arm64 (DMG), and Linux x64 (AppImage + `.tar.gz`)
+- Five 1-bit conversion styles: Line art, Ink (XDoG), Threshold with automatic Otsu detection, Atkinson dithering, and Bayer halftone (4×4 or 8×8).
+- Pre-binarization brightness, contrast, sharpen, denoise, line width, and invert controls.
+- Preview, composition framing, and side-by-side split views with a pixel grid, 1 px pen and eraser, undo/redo, and drag-and-drop import.
+- Built-in UARTSwitchCon 1.2 flasher (`espflash`) with SHA-256 verification at build time and startup.
+- Manual Switch Pro Controller panel for pairing and cursor checks, plus live `(row, column)` tracking, pause/resume, and automatic saving with `−`.
+- Light, dark, and system themes, live English and Chinese switching, and a Reduce motion toggle.
+- Native builds for Windows (NSIS and ZIP), macOS arm64 (DMG), and Linux x64 (AppImage and `.tar.gz`).
 
-## Quick Start (Development)
+## First drawing
 
-See [docs/building.md](docs/building.md) for full prerequisites.
+1. Connect an original ESP32 board (WROOM, WROVER, or PICO) over a USB data cable and select its serial port in the settings panel.
+2. Click **Flash firmware** on first use. The app checks that the board is an original ESP32 before writing `PRO-UART0.bin` to `0x0`.
+3. Click **Connect**, open **Manual controls / Pairing**, and hold **L + R** on the Switch Change Grip/Order screen.
+4. Load an image or sample, adjust framing and style, and optionally touch up individual pixels.
+5. In Splatoon's drawing screen, clear the canvas, select the smallest brush, move the cursor to `(0, 0)`, disable Switch Auto-Sleep, and click **Start**.
+
+See [docs/hardware.md](docs/hardware.md) for wiring and connection troubleshooting.
+
+## Development
+
+See [docs/building.md](docs/building.md) for platform prerequisites.
 
 ```bash
 pnpm install
@@ -24,14 +35,13 @@ cargo test --workspace
 pnpm tauri dev
 ```
 
-## Build & Package
+To build release packages:
 
 ```bash
 pnpm build
 pnpm tauri build
 ```
 
-## Hardware & License
+## License
 
-Hardware setup and troubleshooting remain in [docs/hardware.md](docs/hardware.md).  
-AutoSplatoon is licensed under [GPL-3.0](LICENSE); third-party notices are listed in [licenses/THIRD_PARTY.md](licenses/THIRD_PARTY.md).
+AutoSplatoon is licensed under [GPL-3.0](LICENSE). Third-party libraries and artwork notices live in [licenses/THIRD_PARTY.md](licenses/THIRD_PARTY.md).

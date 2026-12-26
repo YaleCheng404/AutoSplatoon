@@ -279,7 +279,6 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   },
 
   applyLoadedImage(payload, resetOptions = false) {
-    const hadEdits = get().editMap.size > 0;
     set((s) => ({
       loadedImage: payload,
       transform: payload.defaultTransform,
@@ -295,9 +294,6 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       drawingState: s.drawingState === "finished" ? "idle" : s.drawingState,
       drawingProgress: null,
     }));
-    if (hadEdits) {
-      // Caller can show localized note via toast if desired; keep store language-agnostic.
-    }
     get().scheduleProcess(true);
   },
 

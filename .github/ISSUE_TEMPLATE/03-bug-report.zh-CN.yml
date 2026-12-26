@@ -5,13 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢反馈。可以先搜索已有 Issue，并查看 [使用说明](https://github.com/YaleCheng404/AutoSplatoon/blob/master/README.zh-CN.md) 和 [连接排查](https://github.com/YaleCheng404/AutoSplatoon/blob/master/docs/hardware.zh-CN.md#连接问题可以逐项排查)。
+        感谢反馈。可以先搜索已有 Issue，并查看 [使用说明](https://github.com/YaleCheng404/AutoSplatoon/blob/master/README.zh-CN.md) 和 [连接排查](https://github.com/YaleCheng404/AutoSplatoon/blob/master/docs/hardware.zh-CN.md#常见问题)。
   - type: input
     id: version
     attributes:
       label: AutoSplatoon 版本
       description: 填写发行包版本；自行编译时填写提交号。
-      placeholder: 例如 v1.1.0
+      placeholder: 例如 v2.0.0
     validations:
       required: true
   - type: input

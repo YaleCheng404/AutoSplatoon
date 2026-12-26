@@ -110,285 +110,226 @@ impl Drop for ActionQueuePlayer {
     }
 }
 
-fn run_loop<F>(
-    rx: mpsc::Receiver<Command>,
+struct PlayerWorker<F> {
     status: Arc<Mutex<PlayerStatus>>,
-    mut emit: F,
-) where
-    F: FnMut(PlayerEvent) + Send + 'static,
-{
-    let sleeper = spin_sleep::SpinSleeper::default();
-    let mut plan: Option<DrawPlan> = None;
-    let mut current_index = 0usize;
-    let mut running = false;
-    let mut paused = false;
-    let mut next_deadline: Option<Instant> = None;
-    let mut skip_next_overrun_check = false;
-    let mut task_started = Instant::now();
-    let mut accumulated_active = Duration::ZERO;
-    let mut segment_started = Instant::now();
+    emit: F,
+    plan: Option<DrawPlan>,
+    current_index: usize,
+    running: bool,
+    paused: bool,
+    next_deadline: Option<Instant>,
+    skip_next_overrun_check: bool,
+    accumulated_active: Duration,
+    segment_started: Instant,
+}
 
-    let sync_status = |running: bool, paused: bool, current_index: usize| {
-        let mut guard = status.lock();
-        guard.running = running;
-        guard.paused = paused;
-        guard.current_index = current_index;
-    };
+impl<F: FnMut(PlayerEvent)> PlayerWorker<F> {
+    fn sync_status(&self) {
+        *self.status.lock() = PlayerStatus {
+            running: self.running,
+            paused: self.paused,
+            current_index: self.current_index,
+        };
+    }
 
-    let elapsed_ms = |accumulated: Duration, seg_start: Instant, is_paused: bool| -> u64 {
-        let total = if is_paused {
-            accumulated
+    fn elapsed_ms(&self) -> u64 {
+        let total = if self.paused {
+            self.accumulated_active
         } else {
-            accumulated + seg_start.elapsed()
+            self.accumulated_active + self.segment_started.elapsed()
         };
         total.as_millis() as u64
-    };
+    }
 
-    let handle_cmd = |cmd: Command,
-                      plan: &mut Option<DrawPlan>,
-                      current_index: &mut usize,
-                      running: &mut bool,
-                      paused: &mut bool,
-                      next_deadline: &mut Option<Instant>,
-                      skip_next_overrun_check: &mut bool,
-                      task_started: &mut Instant,
-                      accumulated_active: &mut Duration,
-                      segment_started: &mut Instant,
-                      emit: &mut F|
-     -> bool {
+    fn handle_cmd(&mut self, cmd: Command) -> bool {
         match cmd {
             Command::Start(new_plan) => {
-                *plan = Some(new_plan);
-                *current_index = 0;
-                *running = true;
-                *paused = false;
-                *next_deadline = Some(Instant::now());
-                *skip_next_overrun_check = true;
-                *task_started = Instant::now();
-                *accumulated_active = Duration::ZERO;
-                *segment_started = Instant::now();
-                sync_status(true, false, 0);
+                self.plan = Some(new_plan);
+                self.current_index = 0;
+                self.running = true;
+                self.paused = false;
+                self.next_deadline = Some(Instant::now());
+                self.skip_next_overrun_check = true;
+                self.accumulated_active = Duration::ZERO;
+                self.segment_started = Instant::now();
+                self.sync_status();
             }
-            Command::Pause => {
-                if *running && !*paused {
-                    *paused = true;
-                    *next_deadline = None;
-                    *skip_next_overrun_check = true;
-                    *accumulated_active += segment_started.elapsed();
-                    sync_status(true, true, *current_index);
-                    emit(PlayerEvent::SendAction(input::NO_INPUT));
-                }
+            Command::Pause if self.running && !self.paused => {
+                self.paused = true;
+                self.next_deadline = None;
+                self.skip_next_overrun_check = true;
+                self.accumulated_active += self.segment_started.elapsed();
+                self.sync_status();
+                (self.emit)(PlayerEvent::SendAction(input::NO_INPUT));
             }
-            Command::Resume => {
-                if *running && *paused {
-                    *paused = false;
-                    *skip_next_overrun_check = true;
-                    *segment_started = Instant::now();
-                    *next_deadline = Some(Instant::now());
-                    sync_status(true, false, *current_index);
-                }
+            Command::Resume if self.running && self.paused => {
+                self.paused = false;
+                self.skip_next_overrun_check = true;
+                self.segment_started = Instant::now();
+                self.next_deadline = Some(Instant::now());
+                self.sync_status();
             }
             Command::Stop => {
-                let was_active = *running || *paused;
-                *plan = None;
-                *current_index = 0;
-                *running = false;
-                *paused = false;
-                *next_deadline = None;
-                *skip_next_overrun_check = false;
-                sync_status(false, false, 0);
-                emit(PlayerEvent::SendAction(input::NO_INPUT));
+                let was_active = self.running || self.paused;
+                self.plan = None;
+                self.current_index = 0;
+                self.running = false;
+                self.paused = false;
+                self.next_deadline = None;
+                self.skip_next_overrun_check = false;
+                self.sync_status();
+                (self.emit)(PlayerEvent::SendAction(input::NO_INPUT));
                 if was_active {
-                    emit(PlayerEvent::Stopped);
+                    (self.emit)(PlayerEvent::Stopped);
                 }
             }
             Command::Shutdown => {
-                let was_active = *running || *paused;
-                *plan = None;
-                *running = false;
-                *paused = false;
-                sync_status(false, false, 0);
+                let was_active = self.running || self.paused;
+                self.plan = None;
+                self.running = false;
+                self.paused = false;
+                self.sync_status();
                 if was_active {
-                    emit(PlayerEvent::SendAction(input::NO_INPUT));
+                    (self.emit)(PlayerEvent::SendAction(input::NO_INPUT));
                 }
+                return true;
+            }
+            Command::Pause | Command::Resume => {}
+        }
+        false
+    }
+
+    fn drain_cmds(&mut self, rx: &mpsc::Receiver<Command>) -> bool {
+        while let Ok(cmd) = rx.try_recv() {
+            if self.handle_cmd(cmd) {
                 return true;
             }
         }
         false
+    }
+}
+
+fn run_loop<F: FnMut(PlayerEvent) + Send + 'static>(
+    rx: mpsc::Receiver<Command>,
+    status: Arc<Mutex<PlayerStatus>>,
+    emit: F,
+) {
+    let sleeper = spin_sleep::SpinSleeper::default();
+    let mut w = PlayerWorker {
+        status,
+        emit,
+        plan: None,
+        current_index: 0,
+        running: false,
+        paused: false,
+        next_deadline: None,
+        skip_next_overrun_check: false,
+        accumulated_active: Duration::ZERO,
+        segment_started: Instant::now(),
     };
 
     loop {
-        // Drain any immediately queued commands first so Stop/Pause always take priority.
-        let mut shutdown = false;
-        while let Ok(cmd) = rx.try_recv() {
-            if handle_cmd(
-                cmd,
-                &mut plan,
-                &mut current_index,
-                &mut running,
-                &mut paused,
-                &mut next_deadline,
-                &mut skip_next_overrun_check,
-                &mut task_started,
-                &mut accumulated_active,
-                &mut segment_started,
-                &mut emit,
-            ) {
-                shutdown = true;
-                break;
-            }
-        }
-        if shutdown {
+        if w.drain_cmds(&rx) {
             break;
         }
-
-        if !running || paused {
+        if !w.running || w.paused {
             match rx.recv() {
                 Ok(cmd) => {
-                    if handle_cmd(
-                        cmd,
-                        &mut plan,
-                        &mut current_index,
-                        &mut running,
-                        &mut paused,
-                        &mut next_deadline,
-                        &mut skip_next_overrun_check,
-                        &mut task_started,
-                        &mut accumulated_active,
-                        &mut segment_started,
-                        &mut emit,
-                    ) {
+                    if w.handle_cmd(cmd) {
                         break;
                     }
+                    continue;
                 }
                 Err(_) => break,
             }
-            continue;
         }
 
-        let Some(deadline) = next_deadline else {
+        let Some(deadline) = w.next_deadline else {
             continue;
         };
-
         let now = Instant::now();
         if deadline > now {
             let remaining = deadline - now;
-            // Wake slightly early when remaining > 3ms to check for commands while avoiding busy-spin.
             if remaining > Duration::from_millis(3) {
-                let wait = remaining - Duration::from_millis(2);
-                match rx.recv_timeout(wait) {
+                match rx.recv_timeout(remaining - Duration::from_millis(2)) {
                     Ok(cmd) => {
-                        if handle_cmd(
-                            cmd,
-                            &mut plan,
-                            &mut current_index,
-                            &mut running,
-                            &mut paused,
-                            &mut next_deadline,
-                            &mut skip_next_overrun_check,
-                            &mut task_started,
-                            &mut accumulated_active,
-                            &mut segment_started,
-                            &mut emit,
-                        ) {
+                        if w.handle_cmd(cmd) {
                             break;
                         }
                         continue;
                     }
-                    Err(RecvTimeoutError::Timeout) => continue,
                     Err(RecvTimeoutError::Disconnected) => break,
+                    Err(RecvTimeoutError::Timeout) => continue,
                 }
-            } else {
-                sleeper.sleep(remaining);
             }
+            sleeper.sleep(remaining);
         }
 
-        // Re-check commands right after waking.
-        while let Ok(cmd) = rx.try_recv() {
-            if handle_cmd(
-                cmd,
-                &mut plan,
-                &mut current_index,
-                &mut running,
-                &mut paused,
-                &mut next_deadline,
-                &mut skip_next_overrun_check,
-                &mut task_started,
-                &mut accumulated_active,
-                &mut segment_started,
-                &mut emit,
-            ) {
-                shutdown = true;
-                break;
-            }
-        }
-        if shutdown {
+        if w.drain_cmds(&rx) {
             break;
         }
-        if !running || paused {
+        if !w.running || w.paused {
             continue;
         }
 
         let fire_time = Instant::now();
-        if current_index > 0 {
-            if skip_next_overrun_check {
-                skip_next_overrun_check = false;
-            } else if let Some(expected) = next_deadline {
-                let late_by = fire_time.saturating_duration_since(expected);
-                if late_by.as_millis() as u64 > OVERRUN_THRESHOLD_MS {
-                    paused = true;
-                    skip_next_overrun_check = true;
-                    next_deadline = None;
-                    accumulated_active += segment_started.elapsed();
-                    sync_status(true, true, current_index);
-                    emit(PlayerEvent::SendAction(input::NO_INPUT));
-                    emit(PlayerEvent::TimingOverrun {
-                        current_frame: current_index,
-                        late_by_ms: late_by.as_millis() as u64,
+        if w.current_index > 0 {
+            if w.skip_next_overrun_check {
+                w.skip_next_overrun_check = false;
+            } else if let Some(expected) = w.next_deadline {
+                let late_by_ms = fire_time.saturating_duration_since(expected).as_millis() as u64;
+                if late_by_ms > OVERRUN_THRESHOLD_MS {
+                    w.paused = true;
+                    w.skip_next_overrun_check = true;
+                    w.next_deadline = None;
+                    w.accumulated_active += w.segment_started.elapsed();
+                    w.sync_status();
+                    (w.emit)(PlayerEvent::SendAction(input::NO_INPUT));
+                    (w.emit)(PlayerEvent::TimingOverrun {
+                        current_frame: w.current_index,
+                        late_by_ms,
                     });
                     continue;
                 }
             }
         } else {
-            skip_next_overrun_check = false;
+            w.skip_next_overrun_check = false;
         }
 
-        let Some(active_plan) = plan.as_ref() else {
-            running = false;
-            sync_status(false, false, 0);
+        let Some(active_plan) = w.plan.as_ref() else {
+            w.running = false;
+            w.sync_status();
             continue;
         };
-
-        if current_index >= active_plan.frames.len() {
-            let total_elapsed = elapsed_ms(accumulated_active, segment_started, false);
-            running = false;
-            paused = false;
-            plan = None;
-            next_deadline = None;
-            sync_status(false, false, current_index);
-            emit(PlayerEvent::SendAction(input::NO_INPUT));
-            emit(PlayerEvent::Finished {
+        if w.current_index >= active_plan.frames.len() {
+            let total_elapsed = w.elapsed_ms();
+            w.running = false;
+            w.paused = false;
+            w.plan = None;
+            w.next_deadline = None;
+            w.sync_status();
+            (w.emit)(PlayerEvent::SendAction(input::NO_INPUT));
+            (w.emit)(PlayerEvent::Finished {
                 elapsed_ms: total_elapsed,
             });
             continue;
         }
 
-        let frame = active_plan.frames[current_index];
+        let frame = active_plan.frames[w.current_index];
         let total_frames = active_plan.frames.len();
-        current_index += 1;
-        sync_status(true, false, current_index);
+        w.current_index += 1;
+        w.sync_status();
 
-        emit(PlayerEvent::SendAction(frame.action));
-        emit(PlayerEvent::Progress {
-            current_frame: current_index,
+        let elapsed_ms = w.elapsed_ms();
+        (w.emit)(PlayerEvent::SendAction(frame.action));
+        (w.emit)(PlayerEvent::Progress {
+            current_frame: w.current_index,
             total_frames,
             row: frame.row,
             column: frame.column,
-            elapsed_ms: elapsed_ms(accumulated_active, segment_started, false),
+            elapsed_ms,
         });
-
-        let duration = Duration::from_millis(u64::from(frame.duration_ms));
-        next_deadline = Some(fire_time + duration);
+        w.next_deadline = Some(fire_time + Duration::from_millis(u64::from(frame.duration_ms)));
     }
 }
 

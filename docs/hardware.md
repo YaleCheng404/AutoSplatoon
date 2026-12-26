@@ -1,34 +1,31 @@
-# Hardware and connection troubleshooting
+# Hardware and troubleshooting
 
-## ESP32 board requirements
+## Board requirements
 
-Use an original ESP32 board with USB-to-serial, such as a WROOM, WROVER, or PICO board supported upstream. The bundled UARTSwitchCon 1.2 firmware uses Bluetooth Classic and UART0 at 19200 baud. ESP32-S2, S3, C3, and C6 are unsupported. See the [firmware source and checksum](../firmware/README.md) and the [upstream project](https://github.com/nullstalgia/UARTSwitchCon/tree/1.2).
+Use an original ESP32 board with a USB-to-serial chip, such as a WROOM, WROVER, or PICO board supported by UARTSwitchCon 1.2. The bundled firmware uses Bluetooth Classic and UART0 at 19200 baud. ESP32-S2, S3, C3, and C6 are unsupported. See [firmware/README.md](../firmware/README.md) and the [UARTSwitchCon 1.2 repository](https://github.com/nullstalgia/UARTSwitchCon/tree/1.2).
 
-A USB data cable usually connects directly to the board's built-in USB-to-serial interface. For custom boards or an external adapter, confirm UART0, the common ground, and signal levels in the board and firmware documentation. The UART2 firmware uses different wiring.
+Standard dev boards connect directly over a USB data cable. For custom boards or external adapters, follow the upstream documentation for UART0 wiring, ground, and logic levels. Do not use UART2 wiring with this firmware.
 
-## Flash and pair for the first time
+## First-time flashing
 
-Follow the [first drawing steps](../README.md#first-drawing). The bundled esptool checks the chip before writing the verified firmware to `0x0`. When an upgrade bundles the same firmware, you can keep using the installed copy.
+Follow the [first drawing steps](../README.md#first-drawing). The built-in flasher verifies that the chip is an original ESP32 before writing `PRO-UART0.bin` to `0x0` at 230400 baud. You only need to reflash if the bundled firmware version changes.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| The serial port is missing | Check the USB data cable, port, and driver. Use Device Manager on Windows. On Linux, check serial device permissions and sign out and in after changing groups. |
-| The serial port will not open | Close serial monitors, Arduino IDE, or other apps using the port. Check the selected device and your permissions. |
-| esptool cannot connect | Check the port and chip. Hold BOOT and retry. Follow the board instructions for RESET and keep the original error from the log. |
-| The chip is unsupported | Use an original ESP32. Keep the chip check enabled. |
-| Serial is connected but Start Drawing is disabled | Pair on the Switch. Drawing becomes available once the application receives HID reports. |
-| Controller reports stop or pairing fails again | If reports stop for over five seconds, the app stops drawing. Click **Disconnect**, then **Connect** to restart the board and repeat the handshake. Pair on the Switch and recalibrate the cursor. |
-| Auto-reset is unavailable | The port cannot drive the reset line. AutoSplatoon still tries the normal handshake. If pairing fails, disconnect, press RST on the board, and reconnect. |
-| The drawing is offset | Stop and check that the console cursor matches the start row and column. A scheduling delay can also pause drawing. Check the console and the app before resuming. |
-| The preview has gray areas or cropped edges | Gray marks the area outside the canvas. Export and drawing use the canvas inside the blue outline. Drag, zoom, or reset the image in **Composition**. |
-| DLLs are missing after upgrading | Extract the full Windows ZIP. Keep the executable, Qt runtime and plugins, tools, and other resources together. |
+| Serial port missing | Confirm you are using a USB data cable and install the matching driver. On Linux, check device group permissions and sign back in after updating groups. |
+| Cannot open serial port | Close serial monitors, Arduino IDE, or other apps holding the port open. |
+| Flashing fails to connect | Verify the selected port and hold BOOT on the board while clicking Flash. Copy the full log error if it still fails. |
+| Unsupported chip | Only original ESP32 chips work with UARTSwitchCon 1.2. |
+| Connected, but Start is disabled | Complete pairing on the Switch. Start unlocks once HID reports arrive. |
+| Controller reports stop | After 5 seconds without HID reports, drawing stops. Click Disconnect, then Connect to reset the board and repeat the handshake, then pair and recalibrate. |
+| Auto-reset unavailable | The adapter cannot toggle DTR/RTS. Press RST on the board manually if pairing fails. |
+| Drawing drifts | Stop and confirm the Switch cursor matches your start row and column. System stalls trigger an automatic pause; check the cursor before resuming. |
+| Cropped edges or empty areas | Only content inside the purple frame in Compose view is exported and drawn. Drag, scroll to zoom, or reset framing. |
 
-Use Device Manager on Windows or System Information on macOS to identify the USB-to-serial chip. Download the [Silicon Labs CP210x driver](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers) or [WCH CH34x driver](https://www.wch.cn/downloads/CH341SER_EXE.html) as appropriate. On Linux, check the owning group for `/dev/ttyUSB*` or `/dev/ttyACM*`. On Debian or Ubuntu, when the device is owned by `dialout`, run `sudo usermod -aG dialout "$USER"` and sign out and back in.
+Check Device Manager on Windows or System Information on macOS to identify the USB-to-serial chip, then install the [Silicon Labs CP210x driver](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers) or [WCH CH34x driver](https://www.wch.cn/downloads/CH341SER_EXE.html). On Debian or Ubuntu, if `/dev/ttyUSB*` or `/dev/ttyACM*` belongs to `dialout`, run `sudo usermod -aG dialout "$USER"` and sign out and back in.
 
-## Auto-reset and validation
+## Auto-reset behavior
 
-Each connection attempts to reboot the ESP32 through the USB-to-serial DTR and RTS lines. A successful reboot drops the existing Bluetooth connection. The board needs the corresponding auto-reset circuit. Confirm recovery by pairing on the console and checking the controller buttons.
-
-See [validation](validation.md) for the tested YD-ESP32 and Switch 2 combination and the scope of the recovery checks.
+Every Connect toggles DTR and RTS to restart the ESP32, which drops any existing Bluetooth pairing. Your board needs the standard auto-reset transistor circuit for automatic rebooting.

@@ -1,45 +1,34 @@
-# Building AutoSplatoon (Rust + Tauri v2)
+# Building AutoSplatoon
 
 ## Prerequisites
 
-- **Rust** (stable, `rustup`)
-  - Windows: `x86_64-pc-windows-msvc` + Visual Studio Build Tools (Desktop development with C++)
+- Rust (stable via `rustup`)
+  - Windows: `x86_64-pc-windows-msvc` and Visual Studio Build Tools with C++ desktop components
   - macOS: Xcode Command Line Tools
   - Linux (Debian/Ubuntu): `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev libssl-dev libgtk-3-dev pkg-config`
-- **Node.js 22+** and **pnpm**
+- Node.js 22 or newer and pnpm
 
-No Qt SDK, OpenCV, CMake, or external `esptool` binary is required.
+## Workspace layout
 
-## Workspace Layout
+- `crates/autosplatoon-core/`: Image processing (`image`, `imageproc`, `resvg`), snake-scan planner, `spin_sleep` action queue, UARTSwitchCon 1.2 serial controller (`serialport`, `crc`), `espflash` firmware flasher, and settings.
+- `src-tauri/`: Tauri v2 desktop shell, IPC commands, events, capabilities, and app icons.
+- `src/`: React 19, TypeScript, and Tailwind CSS v4 frontend.
+- `public/`: Bundled `SourceHanSansCN-VF.ttf` font and SVG icons/sample artwork.
+- `firmware/PRO-UART0.bin`: Embedded UARTSwitchCon 1.2 firmware image.
 
-- `crates/autosplatoon-core/`: Pure-Rust core crate (input framing, SVG sample rendering via `resvg`, image processing pipeline, snake-scan planner, `spin_sleep` action queue player, UARTSwitchCon 1.2 serial controller, `espflash` firmware flasher, settings).
-- `src-tauri/`: Tauri v2 desktop wrapper, commands, events, capabilities, and icons.
-- `src/`: React 19 + TypeScript + Tailwind CSS v4 frontend.
-- `public/`: Bundled `SourceHanSansCN-VF.ttf` and Splatoon SVG/pattern artwork.
-- `firmware/PRO-UART0.bin`: Embedded UARTSwitchCon 1.2 firmware (SHA-256 verified at compile time and startup).
-
-## Common Commands
+## Commands
 
 ```bash
-# Install JS dependencies
 pnpm install
-
-# Type-check & build frontend
 pnpm typecheck
 pnpm build
-
-# Run all pure-Rust unit & integration tests
 cargo test --workspace
-
-# Start live desktop development window
 pnpm tauri dev
-
-# Build release installer / bundle for the current platform
 pnpm tauri build
 ```
 
-## Notes
+## Platform notes
 
-- On Linux, accessing `/dev/ttyUSB*` or `/dev/ttyACM*` requires membership in the `dialout` (or distro equivalent) group.
-- `pnpm tauri dev` automatically builds the Rust backend and starts Vite on port `1420`.
-- When running `pnpm dev` in a standalone browser (without Tauri), the frontend falls back to a lightweight in-browser mock engine for rapid UI layout previewing.
+- On Linux, add your user to the `dialout` group (or your distribution's equivalent) to access `/dev/ttyUSB*` and `/dev/ttyACM*`, then sign back in.
+- `pnpm tauri dev` builds the Rust backend and starts Vite on port `1420`.
+- `src-tauri/build.rs` and app startup both verify the length and SHA-256 checksum of `firmware/PRO-UART0.bin`.

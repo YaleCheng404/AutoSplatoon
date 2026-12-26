@@ -1,8 +1,8 @@
 mod commands;
 
 use autosplatoon_core::{
-    verified_firmware, ActionQueuePlayer, AppSettings, CompositionTransform, DrawPlan,
-    LoadedImage, PixelEdit, PlayerEvent, SerialController, SerialEvent,
+    verified_firmware, ActionQueuePlayer, AppSettings, LoadedImage, PixelEdit, PlayerEvent,
+    SerialController, SerialEvent,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -34,11 +34,9 @@ pub struct AppState {
     pub settings_path: PathBuf,
     pub settings: Mutex<AppSettings>,
     pub source_image: Mutex<Option<LoadedImage>>,
-    pub last_transform: Mutex<Option<CompositionTransform>>,
     pub base_bitmap: Mutex<Option<Vec<u8>>>,
     pub final_bitmap: Mutex<Option<Vec<u8>>>,
     pub last_edits: Mutex<Vec<PixelEdit>>,
-    pub current_plan: Mutex<Option<DrawPlan>>,
     pub serial: Arc<SerialController>,
     pub player: Arc<ActionQueuePlayer>,
     pub flash_cancel: Mutex<Option<Arc<AtomicBool>>>,
@@ -145,11 +143,9 @@ impl AppState {
             settings_path,
             settings: Mutex::new(settings),
             source_image: Mutex::new(None),
-            last_transform: Mutex::new(None),
             base_bitmap: Mutex::new(None),
             final_bitmap: Mutex::new(None),
             last_edits: Mutex::new(Vec::new()),
-            current_plan: Mutex::new(None),
             serial,
             player,
             flash_cancel: Mutex::new(None),
@@ -192,7 +188,6 @@ pub fn run() {
             commands::get_samples,
             commands::load_sample,
             commands::import_image_path,
-            commands::import_image_bytes,
             commands::process_composition,
             commands::recompute_plan,
             commands::export_png,

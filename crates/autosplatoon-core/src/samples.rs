@@ -2,7 +2,7 @@
 
 use image::{Rgb, RgbImage, RgbaImage};
 use resvg::tiny_skia::{Pixmap, Transform};
-use resvg::usvg::{Options, Tree};
+use resvg::usvg::{Options, Resolvers, Tree};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -100,7 +100,8 @@ fn layer_bytes(name: &str) -> &'static [u8] {
 
 fn place_svg(pixmap: &mut Pixmap, svg_bytes: &[u8], x: f32, y: f32, w: f32, h: f32) -> Result<(), SampleError> {
     let options = Options::default();
-    let tree = Tree::from_data(svg_bytes, &options)
+    let resolvers = Resolvers::default();
+    let tree = Tree::from_data(svg_bytes, &options, &resolvers)
         .map_err(|e| SampleError::InvalidSvg(e.to_string()))?;
     let size = tree.size();
     let sx = w / size.width().max(1.0);
@@ -140,7 +141,8 @@ pub fn sample_art(id: &str) -> Result<SampleArt, SampleError> {
 /// Rasterize a user-supplied SVG file into an RGBA image (capped safely to 4096px).
 pub fn decode_svg_image(bytes: &[u8]) -> Result<RgbaImage, SampleError> {
     let options = Options::default();
-    let tree = Tree::from_data(bytes, &options)
+    let resolvers = Resolvers::default();
+    let tree = Tree::from_data(bytes, &options, &resolvers)
         .map_err(|e| SampleError::InvalidSvg(e.to_string()))?;
     let size = tree.size();
     let raw_w = size.width().max(1.0);
