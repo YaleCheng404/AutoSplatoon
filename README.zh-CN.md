@@ -2,31 +2,79 @@
 
 [English](README.md) | 简体中文
 
-AutoSplatoon 把图片转成 320 × 120 黑白斯普拉遁广场涂鸦，再通过串口驱动刷有 UARTSwitchCon 1.2 固件的传统 ESP32，模拟 Switch Pro 手柄自动绘制。
+AutoSplatoon 把图片转成 320 × 120 黑白斯普拉遁广场涂鸦，再通过串口驱动刷有 UARTSwitchCon 1.2 固件的传统 ESP32，模拟 Switch Pro 手柄自动绘制。构图、转换黑白、逐像素修图和导出 PNG 都可以在电脑上离线完成。
 
-## 主要功能
+[下载](#下载) · [准备图片](#准备图片) · [首次绘图](#首次绘图) · [硬件与排查](docs/hardware.zh-CN.md) · [本地开发](#本地开发)
 
-- 内置五种黑白转换模式：线稿、墨水（XDoG）、黑白阈值（带自动 Otsu）、Atkinson 抖动、Bayer 网点（4×4 和 8×8）。
-- 支持亮度、对比度、锐化、去噪、线条粗细和黑白反色调整。
-- 提供预览、构图和分屏对比三种视图，支持拖拽导入、像素网格、1 px 黑笔与橡皮修图以及撤销重做。
-- 内置 UARTSwitchCon 1.2 固件烧录功能，构建和启动时都会校验 `PRO-UART0.bin` 的 SHA-256。
-- 提供手动手柄按钮用于配对与校准光标；自动绘图时实时显示当前 `(行, 列)`，支持暂停继续、超限保护和结束后按 `−` 保存。
-- 支持浅色、深色、跟随系统主题，中英文随时切换，可开启减少动态效果。
-- 支持 Windows（NSIS 安装包与便携 ZIP）、macOS arm64（DMG）和 Linux x64（AppImage 与 `.tar.gz`）。
+![鱿鱼集合彩色源图与 320 × 120 线稿输出对比](docs/images/examples/zh-CN/squid-party-before-after.png)
+
+## 下载
+
+**v2.0.0** · [GitHub 官方发行页](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
+
+| 系统 | 下载 | 使用条件 |
+| --- | --- | --- |
+| Windows | [安装包 (NSIS)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon_2.0.0_x64-setup.exe) · [便携 ZIP](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon-2.0.0-Windows-x64.zip) | Windows 10/11 x64。ZIP 包需完整解压后再运行。 |
+| macOS | [DMG](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon_2.0.0_aarch64.dmg) | macOS 14.0 或更新版本，Apple Silicon |
+| Linux | [AppImage](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon_2.0.0_amd64.AppImage) · [压缩包 (.tar.gz)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon-2.0.0-linux-x64.tar.gz) | x64 |
+
+[SHA-256 校验清单](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/SHA256SUMS.txt) · [v2.0.0 更新说明（英文）](docs/release-notes/v2.0.0.md)
+
+所有发行包都内置了 UARTSwitchCon 1.2 固件（`PRO-UART0.bin`）和 `espflash` 烧录器。Linux 上没有 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.0.0_amd64.AppImage`，也可以解压 `.tar.gz` 后运行。
+
+## 准备图片
+
+把 PNG、JPG、WebP、BMP、GIF、TIFF 或 SVG 图片拖进窗口、点击导入区选择文件，或者直接点选内置的三组示例图：鱿鱼集合、墨迹派对和手柄线稿。打开图片后，点「导入图片」旁边的下拉箭头也能切换示例。
+
+![AutoSplatoon 中文示例图库，包含鱿鱼集合、墨迹派对和手柄线稿](docs/images/examples/zh-CN/sample-gallery.png)
+
+用「预览」查看 320 × 120 黑白画布，切到「构图」可以拖动平移、滚轮缩放（透明区域会叠到白底），切到「分屏对比」可以同时看原图构图和黑白结果。工具栏带缩放倍率、像素网格、1 px 黑笔与橡皮以及撤销重做。顶部栏可随时切换浅色、深色、跟随系统主题，实时切换中英文，并支持开启「减少动态」。
+
+![浅色主题工作台，显示鱿鱼集合 320 × 120 线稿预览与参数面板](docs/images/examples/zh-CN/workbench-light.png)
+
+![深色主题分屏对比，左侧为构图框，右侧为 320 × 120 黑白输出](docs/images/examples/zh-CN/workbench-split.png)
+
+![鱿鱼集合原图与五种黑白转换风格的对比](docs/images/examples/zh-CN/squid-party-presets.png)
+
+| 风格 | 适合用在哪些图上 |
+| --- | --- |
+| 线稿 | 插画、卡通等轮廓清晰且带暗部色块的图，默认使用 |
+| 墨水 | 使用 XDoG 差分提取连续线条，杂点较少 |
+| 黑白阈值 | 文字、标志和已有线稿，支持手动阈值或自动 Otsu |
+| Atkinson 抖动 | 照片和渐变，高光部分保留较多留白 |
+| 网点 | 用规则的 Bayer 有序矩阵（`4×4` 或 `8×8`）表现明暗 |
+
+右侧参数面板只显示当前风格用到的滑块，包括细节、去噪、线条粗细、阈值、网点尺寸和黑白反色，还可展开亮度、对比度和锐化调整。预览、PNG 导出和绘图计划使用同一份 320 × 120 位图。
+
+[查看三组源图、五种风格输出、界面截图和素材署名](docs/images/README.zh-CN.md)
 
 ## 首次绘图
 
-1. 用支持数据传输的 USB 线连接传统 ESP32 开发板（如 WROOM、WROVER、PICO），在右侧参数面板刷新并选中串口。
-2. 首次使用点击「烧录固件」。软件确认芯片型号后将 `PRO-UART0.bin` 写入 `0x0`。
-3. 点击「连接」重启开发板，打开「手动控制 / 配对」，在 Switch 的「更改握法 / 顺序」界面按住 `L + R`。
-4. 导入本地图片或选择示例，调好构图和黑白风格，必要时手动修补像素。
-5. 打开游戏涂鸦界面，清空画布，切到最小画笔并将光标停在 `(0, 0)`，关闭 Switch 自动休眠后点击「开始绘图」。
+准备一块带 USB 转串口芯片的传统 ESP32 开发板（如 WROOM、WROVER、PICO）、一根支持数据传输的 USB 线以及一台 Nintendo Switch。内置固件使用经典蓝牙和 UART0（19200 波特率）。接线和芯片要求见 [docs/hardware.zh-CN.md](docs/hardware.zh-CN.md)。
 
-接线说明与故障排查见 [docs/hardware.zh-CN.md](docs/hardware.zh-CN.md)。
+1. 插上开发板，在右侧参数面板刷新并选中串口。
+2. 首次使用点击「烧录固件」。软件确认芯片为传统 ESP32 后将 `PRO-UART0.bin` 写入 `0x0`，原有固件会被覆盖。
+3. 点击「连接」重启开发板并打开串口，再打开「手动控制 / 配对」。在 Switch 的「更改握法 / 顺序」界面按住「L + R 配对」，等待软件提示手柄已连接。
+4. 导入图片或选择示例，调好构图和风格，检查眼睛、细线和小字是否清楚，必要时用黑笔或橡皮修补像素。
+5. 打开游戏涂鸦界面，清空画布，切到最小画笔并将光标停在 `(0, 0)`，关闭 Switch 自动休眠后点击「开始绘图」。默认按下和释放各 70 ms。绘图过程中可实时查看 `(行, 列)`，随时暂停、继续或停止，结束后可自动按 `−` 保存。
+
+![烧录 ESP32 固件弹窗，显示 UARTSwitchCon 1.2 和串口 COM4](docs/images/examples/zh-CN/flash-dialog.png)
+
+配对或烧录遇到问题时，见[常见问题排查](docs/hardware.zh-CN.md#常见问题)。
+
+## 手动控制
+
+方向键用来核对光标移动，「L + R 配对」用来连接 Switch。
+
+![手动控制与配对弹窗，包含 Switch Pro 手柄常用按键](docs/images/examples/zh-CN/manual-control.png)
+
+按键只在鼠标按住期间生效。松开鼠标、切换窗口、关闭弹窗或断开串口都会立刻释放输入。需要重新校准光标时，先停止绘图再打开手动控制。
 
 ## 本地开发
 
-环境要求见 [docs/building.md](docs/building.md)。
+提交问题或建议请前往 [GitHub Issues](https://github.com/YaleCheng404/AutoSplatoon/issues/new/choose)。硬件相关反馈请附上开发板型号、系统、Switch 固件、游戏版本和完整日志。
+
+环境要求见 [docs/building.md](docs/building.md)，CI 构建状态见 [GitHub Actions](https://github.com/YaleCheng404/AutoSplatoon/actions/workflows/build.yml)。
 
 ```bash
 pnpm install
@@ -44,4 +92,4 @@ pnpm tauri build
 
 ## 协议
 
-项目使用 [GPL-3.0](LICENSE) 协议，第三方组件与素材声明见 [licenses/THIRD_PARTY.md](licenses/THIRD_PARTY.md)。
+项目基于 [jiangotto/AutoSplatoon](https://github.com/jiangotto/AutoSplatoon) 等上游工作继续开发。代码采用 [GPL-3.0](LICENSE) 协议，第三方组件、固件、字体与素材声明见 [licenses/THIRD_PARTY.md](licenses/THIRD_PARTY.md)。Splatoon 相关角色版权归 Nintendo 所有。

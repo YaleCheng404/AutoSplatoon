@@ -2,31 +2,79 @@
 
 English | [简体中文](README.zh-CN.md)
 
-AutoSplatoon converts images into 320 × 120 black-and-white Splatoon plaza posts and drives an original ESP32 running UARTSwitchCon 1.2 over UART to draw them on Nintendo Switch.
+AutoSplatoon turns images into 320 × 120 black-and-white Splatoon plaza posts and drives an original ESP32 running UARTSwitchCon 1.2 over UART to draw them on Nintendo Switch. Image editing, pixel touch-ups, and PNG export run offline without any hardware.
 
-## Features
+[Download](#download) · [Prepare an image](#prepare-an-image) · [First drawing](#first-drawing) · [Hardware and troubleshooting](docs/hardware.md) · [Build from source](docs/building.md)
 
-- Five 1-bit conversion styles: Line art, Ink (XDoG), Threshold with automatic Otsu detection, Atkinson dithering, and Bayer halftone (4×4 or 8×8).
-- Pre-binarization brightness, contrast, sharpen, denoise, line width, and invert controls.
-- Preview, composition framing, and side-by-side split views with a pixel grid, 1 px pen and eraser, undo/redo, and drag-and-drop import.
-- Built-in UARTSwitchCon 1.2 flasher (`espflash`) with SHA-256 verification at build time and startup.
-- Manual Switch Pro Controller panel for pairing and cursor checks, plus live `(row, column)` tracking, pause/resume, and automatic saving with `−`.
-- Light, dark, and system themes, live English and Chinese switching, and a Reduce motion toggle.
-- Native builds for Windows (NSIS and ZIP), macOS arm64 (DMG), and Linux x64 (AppImage and `.tar.gz`).
+![Squid Party color source beside the 320 × 120 line art output](docs/images/examples/en/squid-party-before-after.png)
+
+## Download
+
+**v2.0.0** · [GitHub Releases](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
+
+| Platform | Download | Requirements |
+| --- | --- | --- |
+| Windows | [Installer (NSIS)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon_2.0.0_x64-setup.exe) · [Portable ZIP](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon-2.0.0-Windows-x64.zip) | Windows 10 or 11, x64. Extract the full ZIP before launching. |
+| macOS | [DMG](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon_2.0.0_aarch64.dmg) | macOS 14.0 or later, Apple Silicon |
+| Linux | [AppImage](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon_2.0.0_amd64.AppImage) · [Archive (.tar.gz)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/AutoSplatoon-2.0.0-linux-x64.tar.gz) | x64 |
+
+[SHA-256 checksums](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/SHA256SUMS.txt) · [Release notes](docs/release-notes/v2.0.0.md)
+
+Every package bundles UARTSwitchCon 1.2 (`PRO-UART0.bin`) and the built-in `espflash` flasher. On Linux without FUSE, run `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.0.0_amd64.AppImage` or extract the `.tar.gz` archive.
+
+## Prepare an image
+
+Drop a PNG, JPG, WebP, BMP, GIF, TIFF, or SVG file into the window, click the drop zone, or start with one of the three built-in samples: Squid Party, Ink Party, or Controller Lines. Once an image is open, use the dropdown beside **Import image** to switch samples.
+
+![AutoSplatoon sample gallery in English with Squid Party, Ink Party, and Controller Lines](docs/images/examples/en/sample-gallery.png)
+
+Use **Preview** to inspect the 1-bit output, **Compose** to drag and zoom the source inside the 320 × 120 frame, and **Split** to compare both side by side. Transparent regions composite onto white. The toolbar adds zoom presets, a pixel grid, a 1 px pen and eraser, and undo/redo. Theme switching (system, light, dark), live English and Chinese switching, and **Reduce motion** sit in the top bar.
+
+![Light workbench with the Squid Party 320 × 120 line art preview and settings panel](docs/images/examples/en/workbench-light.png)
+
+![Dark split view comparing composition framing and the 320 × 120 monochrome output](docs/images/examples/en/workbench-split.png)
+
+![Color source and all five conversion styles applied to Squid Party](docs/images/examples/en/squid-party-presets.png)
+
+| Style | Good starting point for |
+| --- | --- |
+| Line art | Illustrations and cartoons with clear outlines and dark fills. This is the default. |
+| Ink | Clean, continuous outlines using XDoG filtering with fewer stray dots |
+| Threshold | Text, logos, and existing line art with a direct cutoff or Auto Otsu |
+| Atkinson | Photos and gradients where bright areas should stay open |
+| Halftone | Regular ordered Bayer dot patterns (`4×4` or `8×8`) |
+
+The settings panel exposes only the controls used by the active style: detail, denoise, line width, threshold with Auto Otsu, dot size, and invert, plus collapsible brightness, contrast, and sharpen controls. Preview, PNG export, and the drawing plan all read the same 320 × 120 bitmap.
+
+[View all three samples, five preset outputs, UI screenshots, and artwork credits](docs/images/README.md)
 
 ## First drawing
 
-1. Connect an original ESP32 board (WROOM, WROVER, or PICO) over a USB data cable and select its serial port in the settings panel.
-2. Click **Flash firmware** on first use. The app checks that the board is an original ESP32 before writing `PRO-UART0.bin` to `0x0`.
-3. Click **Connect**, open **Manual controls / Pairing**, and hold **L + R** on the Switch Change Grip/Order screen.
-4. Load an image or sample, adjust framing and style, and optionally touch up individual pixels.
-5. In Splatoon's drawing screen, clear the canvas, select the smallest brush, move the cursor to `(0, 0)`, disable Switch Auto-Sleep, and click **Start**.
+You need an original ESP32 board (WROOM, WROVER, or PICO) with a USB-to-serial chip, a USB data cable, and a Nintendo Switch. The bundled firmware uses Bluetooth Classic and UART0 at 19200 baud. See [docs/hardware.md](docs/hardware.md) for board details and wiring.
 
-See [docs/hardware.md](docs/hardware.md) for wiring and connection troubleshooting.
+1. Connect the ESP32 over USB, refresh the serial port list, and select its port in the settings panel.
+2. Click **Flash firmware** on first use. AutoSplatoon checks that the chip is an original ESP32 before writing `PRO-UART0.bin` to `0x0`, which overwrites the board's existing firmware.
+3. Click **Connect** to reset the board and open the serial link, then open **Manual controls / Pairing**. Hold **Pair (L + R)** while the Switch is on the **Change Grip/Order** screen until the app reports that the controller is active.
+4. Load an image or sample, check the 320 × 120 preview, and touch up fine details like eyes or small text if needed.
+5. In Splatoon's drawing screen, clear the canvas, choose the smallest brush, move the cursor to `(0, 0)`, disable Switch Auto-Sleep, and click **Start**. Each button press and release lasts 70 ms by default. You can pause, resume, or stop at any time, and press `−` automatically to save when finished.
+
+![Flash ESP32 firmware dialog showing UARTSwitchCon 1.2 and port COM4](docs/images/examples/en/flash-dialog.png)
+
+If pairing or flashing fails, see [connection troubleshooting](docs/hardware.md#troubleshooting).
+
+## Manual controls
+
+Use the directional buttons to check cursor movement and **Pair (L + R)** to connect to the Switch.
+
+![Manual controls and pairing dialog with Switch Pro Controller buttons](docs/images/examples/en/manual-control.png)
+
+Buttons remain pressed only while you hold the mouse button down. Releasing the mouse, switching windows, closing the dialog, or disconnecting the serial port releases the input immediately. Stop drawing before opening Manual controls to recalibrate.
 
 ## Development
 
-See [docs/building.md](docs/building.md) for platform prerequisites.
+Report bugs or request features through [GitHub Issues](https://github.com/YaleCheng404/AutoSplatoon/issues/new/choose). For hardware issues, include your board model, OS, Switch firmware, game version, and any error log.
+
+See [docs/building.md](docs/building.md) for platform prerequisites and [GitHub Actions](https://github.com/YaleCheng404/AutoSplatoon/actions/workflows/build.yml) for CI builds.
 
 ```bash
 pnpm install
@@ -44,4 +92,4 @@ pnpm tauri build
 
 ## License
 
-AutoSplatoon is licensed under [GPL-3.0](LICENSE). Third-party libraries and artwork notices live in [licenses/THIRD_PARTY.md](licenses/THIRD_PARTY.md).
+AutoSplatoon builds on [jiangotto/AutoSplatoon](https://github.com/jiangotto/AutoSplatoon) and related upstream work. The code is licensed under [GPL-3.0](LICENSE). Third-party libraries, firmware, font, and artwork notices live in [licenses/THIRD_PARTY.md](licenses/THIRD_PARTY.md). Splatoon characters belong to Nintendo.

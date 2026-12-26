@@ -1,0 +1,39 @@
+{
+  "output": "320x120 monochrome",
+  "samples": {
+    "controller-lines": {
+      "credit": "Zacksly",
+      "output_sha256": {
+        "controller-lines-atkinson.png": "221e654860fa32c3a3eaf822ba61a0a93bdd2f473e0608a0fbea16bc65b7bd8f",
+        "controller-lines-halftone.png": "86a3f2e16b520f58c628faf9bf433907c35a82350730e1397f53bacab7faa2ff",
+        "controller-lines-ink-xdog.png": "3aa9eac50d13b979aa6f9e4f1a4a1ad165712f0a2b26136bc9a469f6ff791ec0",
+        "controller-lines-line-art.png": "14007fbebd68f3bc3b60e5c2f8f08d83114520c7c0a32ffea940a3999d04c1fa",
+        "controller-lines-threshold.png": "51efcbab4c88657d745666a3c8692ba6a188e9cff6fe3f9f2ccf31cfd92690bf"
+      },
+      "source_sha256": "ca3975bd285bb8f2c94807090e84cd227e61acb3b4951afab61a6e09270a5e6f"
+    },
+    "ink-party": {
+      "credit": "Mzyy94 / Slidoon, 3070260 / oksmith",
+      "output_sha256": {
+        "ink-party-atkinson.png": "d9bfb9be8d8efec16d2e5fcd7eea559e76998fb71f4992e9866a4363084cb71e",
+        "ink-party-halftone.png": "0b7e05af6cd12c9b4ef635121e8d9a43b070b183b60f648e7a8cf29522cec02d",
+        "ink-party-ink-xdog.png": "4034f4cef957a73e5183b9debd1367e2cece0fbe276834aaa602d4566a82ca36",
+        "ink-party-line-art.png": "fd787a45d72a84bcefe28396d6cd1a0ee4bcb421f6f6f1b7ef650585dee33e3b",
+        "ink-party-threshold.png": "4836429365a791871ba9577867124a5c85fd5b62551c47d78019f537b74dcd25"
+      },
+      "source_sha256": "c088334cedd2a6dca78dcfe06bf46d23fd604be51c52886b492dc651bd20f8fd"
+    },
+    "squid-party": {
+      "credit": "Mzyy94 / Slidoon",
+      "output_sha256": {
+        "squid-party-atkinson.png": "39b51c0232d8b8e40dab980f9b2c6afed9102a4c17f2efd3e5658923abe9c736",
+        "squid-party-halftone.png": "31af1087a4bbe45c658804bca337d81af09ad5b054e82a1b22840fefadfc54f8",
+        "squid-party-ink-xdog.png": "4645d370e9373f4241bc8aafb3ccea4268e4b05779e2b94184e16f4440ba7ee0",
+        "squid-party-line-art.png": "deb8c1f5f9f6502736871cd55c15a466f8d1a4e7244e2a4120ac9b91c9a8b6e1",
+        "squid-party-threshold.png": "9326f1eeb11effc223d1cc03e6d883985b9aa508d3efe3eefdf20171b7a7e9d6"
+      },
+      "source_sha256": "fdbbf8019ca00cd069bdc2adc33f245f5dbf3574c35424c10172424a4a5279eb"
+    }
+  },
+  "settings": "detail=50, denoise=1, thickness=1, threshold=160, halftone_size=4x4, brightness=0, contrast=0, sharpen=0, invert=false"
+}
