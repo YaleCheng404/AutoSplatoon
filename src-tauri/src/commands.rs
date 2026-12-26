@@ -383,7 +383,7 @@ pub fn start_flash(
     if state.player.is_running() {
         state.player.stop();
     }
-    state.serial.close();
+    state.serial.close_and_wait(std::time::Duration::from_secs(1));
 
     let cancel = Arc::new(AtomicBool::new(false));
     *state.flash_cancel.lock() = Some(Arc::clone(&cancel));
@@ -393,13 +393,14 @@ pub fn start_flash(
     std::thread::Builder::new()
         .name("autosplatoon-flash".into())
         .spawn(move || {
-            // Brief yield so serial port handle is released before espflash opens it.
-            std::thread::sleep(std::time::Duration::from_millis(120));
+            // Brief settle delay after OS serial handle release before espflash opens it.
+            std::thread::sleep(std::time::Duration::from_millis(50));
             let res = flash_firmware(&port, Arc::clone(&cancel), |progress| {
                 let _ = app.emit("flash:progress", progress);
             });
             flashing_flag.store(false, Ordering::SeqCst);
             if let Err(err) = res {
+                let is_canceled = matches!(err, autosplatoon_core::flasher::FlashError::Canceled);
                 let msg = err.to_string();
                 let _ = app.emit(
                     "flash:progress",
@@ -408,6 +409,7 @@ pub fn start_flash(
                         log_line: Some(msg.clone()),
                         done: true,
                         success: false,
+                        canceled: is_canceled,
                         error: Some(msg),
                     },
                 );

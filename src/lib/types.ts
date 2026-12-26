@@ -101,6 +101,7 @@ export interface FlashProgressPayload {
   logLine: string | null;
   done: boolean;
   success: boolean;
+  canceled?: boolean;
   error: string | null;
 }
 

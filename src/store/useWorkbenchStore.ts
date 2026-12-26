@@ -99,6 +99,8 @@ interface WorkbenchStore {
   flashing: boolean;
   flashDone: boolean;
   flashSuccess: boolean;
+  flashCanceled: boolean;
+  flashError: string | null;
 
   // Actions
   init: () => Promise<void>;
@@ -201,6 +203,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   flashing: false,
   flashDone: false,
   flashSuccess: false,
+  flashCanceled: false,
+  flashError: null,
 
   async init() {
     const [settings, samples, serial] = await Promise.all([
@@ -249,7 +253,16 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     if (flashModalOpen && get().flashing) return;
     set({
       flashModalOpen,
-      ...(flashModalOpen ? { flashLogs: [], flashPercent: 0, flashDone: false, flashSuccess: false } : {}),
+      ...(flashModalOpen
+        ? {
+            flashLogs: [],
+            flashPercent: 0,
+            flashDone: false,
+            flashSuccess: false,
+            flashCanceled: false,
+            flashError: null,
+          }
+        : {}),
     });
   },
   setGuideModalOpen: (guideModalOpen) => {
@@ -515,15 +528,26 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   async startFlash() {
     const port = get().selectedPort;
     if (!port || get().flashing) return;
-    set({ flashing: true, flashDone: false, flashSuccess: false, flashPercent: 0, flashLogs: [] });
+    set({
+      flashing: true,
+      flashDone: false,
+      flashSuccess: false,
+      flashCanceled: false,
+      flashError: null,
+      flashPercent: 0,
+      flashLogs: [],
+    });
     try {
       await api.startFlash(port);
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       set((s) => ({
         flashing: false,
         flashDone: true,
         flashSuccess: false,
-        flashLogs: [...s.flashLogs, err instanceof Error ? err.message : String(err)],
+        flashCanceled: false,
+        flashError: msg,
+        flashLogs: [...s.flashLogs, msg],
       }));
     }
   },
@@ -558,6 +582,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       flashing: !p.done,
       flashDone: p.done,
       flashSuccess: p.success,
+      flashCanceled: Boolean(p.canceled),
+      flashError: p.error ?? null,
     }));
   },
 }));

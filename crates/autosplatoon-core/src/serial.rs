@@ -282,6 +282,7 @@ pub fn list_serial_ports() -> Vec<SerialPortInfo> {
 enum SerialCommand {
     Open(String),
     Close,
+    CloseAndAck(Sender<()>),
     SendAction(u64),
     Shutdown,
 }
@@ -323,6 +324,13 @@ impl SerialController {
 
     pub fn close(&self) {
         let _ = self.tx.send(SerialCommand::Close);
+    }
+
+    pub fn close_and_wait(&self, timeout: Duration) {
+        let (ack_tx, ack_rx) = mpsc::channel();
+        if self.tx.send(SerialCommand::CloseAndAck(ack_tx)).is_ok() {
+            let _ = ack_rx.recv_timeout(timeout);
+        }
     }
 
     pub fn send_action(&self, action: u64) {
@@ -543,6 +551,11 @@ fn serial_worker<F>(
                 SerialCommand::Close => {
                     close_port(&mut port, &mut proto, &mut reset_deadline, &mut sync_deadline);
                     push_state(&snapshot, &mut emit, SerialStateSnapshot::default());
+                }
+                SerialCommand::CloseAndAck(ack) => {
+                    close_port(&mut port, &mut proto, &mut reset_deadline, &mut sync_deadline);
+                    push_state(&snapshot, &mut emit, SerialStateSnapshot::default());
+                    let _ = ack.send(());
                 }
                 SerialCommand::SendAction(action) => {
                     if proto.ready {
@@ -938,5 +951,13 @@ mod tests {
         assert!(p.response_buf.is_empty());
         assert!(p.reply_deadline.is_none());
         assert!(!p.hid_active);
+    }
+
+    #[test]
+    fn close_and_wait_completes_without_blocking() {
+        let controller = SerialController::new(|_| {});
+        let start = Instant::now();
+        controller.close_and_wait(Duration::from_secs(1));
+        assert!(start.elapsed() < Duration::from_millis(500));
     }
 }

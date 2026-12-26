@@ -483,24 +483,24 @@ export const api = {
     const tick = () => {
       if (mockFlashCancel) {
         mockFlashListeners.forEach((fn) =>
-          fn({ percent: pct, logLine: "Canceled", done: true, success: false, error: "canceled" }),
+          fn({ percent: pct, logLine: "Canceled", done: true, success: false, canceled: true, error: "canceled" }),
         );
         return;
       }
       pct += 25;
       if (pct >= 100) {
         mockFlashListeners.forEach((fn) =>
-          fn({ percent: 100, logLine: "Flash verified & complete (mock).", done: true, success: true, error: null }),
+          fn({ percent: 100, logLine: "Flash verified & complete (mock).", done: true, success: true, canceled: false, error: null }),
         );
       } else {
         mockFlashListeners.forEach((fn) =>
-          fn({ percent: pct, logLine: `Writing at 0x0... ${pct}%`, done: false, success: false, error: null }),
+          fn({ percent: pct, logLine: `Writing at 0x0... ${pct}%`, done: false, success: false, canceled: false, error: null }),
         );
         setTimeout(tick, 350);
       }
     };
     mockFlashListeners.forEach((fn) =>
-      fn({ percent: 5, logLine: `Connecting to ${port}... Chip: ESP32 (mock)`, done: false, success: false, error: null }),
+      fn({ percent: 5, logLine: `Connecting to ${port}... Chip: ESP32 (mock)`, done: false, success: false, canceled: false, error: null }),
     );
     setTimeout(tick, 350);
   },

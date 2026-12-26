@@ -13,6 +13,8 @@ export function FlashFirmwareModal() {
     flashing,
     flashDone,
     flashSuccess,
+    flashCanceled,
+    flashError,
     setFlashModalOpen,
     startFlash,
     cancelFlash,
@@ -100,17 +102,33 @@ export function FlashFirmwareModal() {
           </div>
 
           <div className="space-y-1">
-            <div className="flex justify-between text-[11.5px] font-bold">
-              <span>
+            <div className="flex justify-between gap-3 text-[11.5px] font-bold">
+              <span
+                className="min-w-0 truncate"
+                style={
+                  flashDone && !flashSuccess && !flashCanceled && flashError
+                    ? { color: "var(--ink-magenta)" }
+                    : undefined
+                }
+                title={
+                  flashDone && !flashSuccess && !flashCanceled && flashError
+                    ? formatText(t.flashFailed, { error: flashError })
+                    : undefined
+                }
+              >
                 {flashDone
                   ? flashSuccess
                     ? t.flashSuccess
-                    : t.flashCanceled
+                    : flashCanceled
+                      ? t.flashCanceled
+                      : flashError
+                        ? formatText(t.flashFailed, { error: flashError })
+                        : ""
                   : flashing
                     ? `${flashPercent}%`
                     : ""}
               </span>
-              <span className="tabular-nums">{flashPercent}%</span>
+              <span className="shrink-0 tabular-nums">{flashPercent}%</span>
             </div>
             <div
               className="h-2.5 w-full overflow-hidden rounded-full border"
