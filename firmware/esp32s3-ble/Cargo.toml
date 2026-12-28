@@ -18,9 +18,7 @@ opt-level = "z"
 
 [dependencies]
 autosplatoon-protocol = { path = "../../crates/autosplatoon-protocol" }
-esp-idf-hal = "0.47"
-esp-idf-svc = { version = "0.53", default-features = false, features = ["std", "binstart"] }
-esp-idf-sys = { version = "0.38", features = ["binstart"] }
+esp-idf-sys = { version = "=0.37.2", features = ["binstart"] }
 
 [build-dependencies]
 embuild = "0.33"
