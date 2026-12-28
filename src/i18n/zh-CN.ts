@@ -75,17 +75,17 @@ export const zhCN = {
   sharpen: "锐化",
 
   // Inspector - ESP32 Device
-  sectionDevice: "ESP32 设备",
+  sectionDevice: "ESP32 / S3 设备",
   noPorts: "未找到串口",
   refreshPorts: "刷新",
   connect: "连接",
   connecting: "连接中…",
   disconnect: "断开",
-  connectTip: "连接时软件会重启 ESP32，配对异常可断开后重连。",
+  connectTip: "连接时传统 ESP32 会自动重启；ESP32-S3 原生 USB 串口直接重同步，不会断开 USB。长按板载 BOOT 键 3 秒可清除配对。",
   manualControl: "手动控制 / 配对",
   flashFirmware: "烧录固件",
   driverHelp: "看不到串口？",
-  driverBody: "先确认使用的是数据线。Linux 用户需要加入 dialout 组后重新登录。",
+  driverBody: "先确认使用的是数据线。ESP32-S3 的原生 USB 串口通常免驱；外接 CP210x 或 CH340 芯片可能需要驱动。Linux 用户需要加入 dialout 组后重新登录。",
   driverCp210x: "CP210x 驱动",
   driverCh340: "CH340 驱动",
 
@@ -122,8 +122,8 @@ export const zhCN = {
 
   // Serial status codes
   serialDisconnected: "未连接",
-  serialRestarting: "正在重启 ESP32…",
-  serialConnecting: "正在连接 ESP32…",
+  serialRestarting: "正在重启开发板…",
+  serialConnecting: "正在连接开发板…",
   serialConnectingNoReset: "正在连接，无法自动复位，必要时请手动按 RST。",
   serialReady: "串口已连接，请在 Switch 上配对",
   serialReadyNoReset: "串口已连接（无自动复位），配对失败请手动按 RST",
@@ -134,7 +134,7 @@ export const zhCN = {
   serialTimeoutNoReset: "连接超时，请手动按 RST 后重连。",
   serialPacketRejected: "设备拒绝了控制包，绘图已停止。",
   serialOpenFailed: "打不开串口：{detail}",
-  serialResetFailed: "复位 ESP32 失败：{detail}",
+  serialResetFailed: "复位开发板失败：{detail}",
   serialResetReleaseFailed: "释放复位线失败：{detail}",
   serialWriteFailed: "写入串口失败：{detail}",
   serialError: "串口错误：{detail}",
@@ -154,9 +154,9 @@ export const zhCN = {
   holdHint: "按住有效，松开释放",
 
   // Flash Firmware Modal
-  flashTitle: "烧录 ESP32 固件",
-  flashSubtitle: "UARTSwitchCon 1.2 · UART0",
-  flashDesc: "目标串口：{port}。软件会自动确认芯片为传统 ESP32 后再写入，原有固件会被覆盖。如果自动进入下载模式失败，请按住开发板上的 BOOT 键重试。",
+  flashTitle: "烧录 ESP32 / ESP32-S3 固件",
+  flashSubtitle: "自动识别芯片 · 经典蓝牙 / BLE",
+  flashDesc: "目标串口：{port}。软件会自动识别传统 ESP32（经典蓝牙，支持 Switch 1 和 2）或 ESP32-S3（BLE，仅支持 Switch 2），再写入对应固件，原有固件会被覆盖。如果自动进入下载模式失败，请按住开发板上的 BOOT 键重试。",
   flashNoPort: "请先选择一个串口。",
   flashStart: "开始烧录",
   flashCancel: "取消",
@@ -171,9 +171,9 @@ export const zhCN = {
   guideDone: "知道了",
   guideSteps: [
     "点击示例图或拖入本地图片，调好风格、构图和细节像素，随时可以导出 320 × 120 PNG。",
-    "用支持数据传输的 USB 线接入传统 ESP32 开发板，刷新并选中对应串口。",
-    "首次使用点击「烧录固件」，等待 UARTSwitchCon 1.2 写入完成。",
-    "点击「连接」重启开发板，打开「手动控制 / 配对」，在 Switch 的「更改握法 / 顺序」界面按住 L + R。",
+    "用支持数据传输的 USB 线接入传统 ESP32（支持 Switch 1 和 2）或 ESP32-S3（仅支持 Switch 2）开发板，刷新并选中对应串口。",
+    "首次使用点击「烧录固件」，软件会自动识别芯片并写入对应固件。",
+    "点击「连接」打开串口，已配对的板子会自动重连主机；首次配对可打开「手动控制 / 配对」，在 Switch 的「更改握法 / 顺序」界面按住 L + R。长按板载 BOOT 键 3 秒可清除配对信息。",
     "进入游戏涂鸦界面，清空画布，选最小画笔，将光标停在左上角 (0, 0)。",
     "关闭 Switch 自动休眠后点击「开始绘图」。过程中可以查看当前坐标、暂停继续或自动按 − 保存。",
   ],

@@ -15,7 +15,9 @@ AutoSplatoon is distributed under GPL-3.0; see [LICENSE](../LICENSE).
 | Precision timing | `spin_sleep` | Apache-2.0 |
 | Frontend stack | React 19, Tailwind CSS v4, Lucide Icons, Zustand, Vite 8 | MIT / ISC |
 | Application typeface | [Adobe Source Han Sans CN Variable, 2.005R](https://github.com/adobe-fonts/source-han-sans/releases/tag/2.005R) | SIL OFL-1.1, `SourceHanSans-OFL.txt` |
-| UARTSwitchCon firmware | [1.2](https://github.com/nullstalgia/UARTSwitchCon/tree/1.2), `PRO-UART0.bin` | GPL-3.0, `UARTSwitchCon.txt` |
+| UARTSwitchCon protocol reference | [nullstalgia/UARTSwitchCon 1.2](https://github.com/nullstalgia/UARTSwitchCon/tree/1.2) | GPL-3.0, `UARTSwitchCon.txt`. AutoSplatoon's Rust firmware (`firmware/esp32-bt`, `firmware/esp32s3-ble`) implements its wire protocol and Switch 1 HID/SPI compatibility. |
+| Switch 2 BLE controller driver | [espp/switch2_pro 1.6.1](https://components.espressif.com/components/espp/switch2_pro) | MIT |
+| ESP-IDF and Rust bindings | [espressif/esp-idf v5.5.7](https://github.com/espressif/esp-idf), [esp-rs/esp-idf-sys](https://github.com/esp-rs/esp-idf-sys) | Apache-2.0 / MIT |
 | Squid and ink artwork | [Slidoon by Mzyy94](https://github.com/mzyy94/Slidoon) | CC BY-SA 4.0 |
 | Ink Splash | [3070260, uploaded by oksmith](https://openclipart.org/detail/298859/ink-splash) | CC0 1.0 |
 | Controller artwork and button prompts | [Zacksly](https://zacksly.itch.io/switch-button-icons-and-controls) | CC BY 3.0 |

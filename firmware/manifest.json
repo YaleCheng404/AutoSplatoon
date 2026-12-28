@@ -1,0 +1,17 @@
+{
+  "version": "2.1.0",
+  "targets": {
+    "esp32": {
+      "file": "autosplatoon-esp32-bt.bin",
+      "length": 4194304,
+      "sha256": "c0cad4e702a027786b388bff913c10fcb22f609fc9341793153a12a99e62a1ad",
+      "transport": "Bluetooth Classic (Switch 1 & 2 Pro Controller)"
+    },
+    "esp32s3": {
+      "file": "autosplatoon-esp32s3-ble.bin",
+      "length": 4194304,
+      "sha256": "89017826cbb65d157a47b093d944804eb85de5ce3bc654385b817417c7b64efa",
+      "transport": "BLE (Switch 2 Pro Controller)"
+    }
+  }
+}

@@ -353,6 +353,20 @@ fn is_unsupported_control_error(err: &serialport::Error) -> bool {
         || err.description.to_lowercase().contains("not implemented")
 }
 
+fn is_espressif_usb_jtag(port_name: &str) -> bool {
+    let Ok(ports) = serialport::available_ports() else {
+        return false;
+    };
+    ports.into_iter().any(|p| {
+        p.port_name.eq_ignore_ascii_case(port_name)
+            && matches!(
+                p.port_type,
+                serialport::SerialPortType::UsbPort(info)
+                    if info.vid == 0x303A && info.pid == 0x1001
+            )
+    })
+}
+
 struct SerialWorker<F> {
     port: Option<Box<dyn SerialPort>>,
     proto: ProtocolState,
@@ -453,17 +467,30 @@ impl<F: FnMut(SerialEvent) + Send + 'static> SerialWorker<F> {
             error: None,
         });
 
+        let usb_jtag = is_espressif_usb_jtag(name);
         let mut p = match serialport::new(name, BAUD_RATE)
             .data_bits(DataBits::Eight)
             .parity(Parity::None)
             .stop_bits(StopBits::One)
             .flow_control(FlowControl::None)
+            .dtr_on_open(false)
             .timeout(Duration::from_millis(10))
             .open()
         {
             Ok(p) => p,
             Err(e) => return self.fail("open_failed", Some(e.to_string())),
         };
+
+        if usb_jtag {
+            // On native ESP32-S3 USB Serial/JTAG (0x303A:0x1001), asserting RTS=1 with DTR=0
+            // resets the chip and drops USB, while RTS=0 with DTR=1 latches download mode.
+            // Keep both deasserted and rely on reset-free 0xFF resync in UartSession.
+            let _ = p.write_data_terminal_ready(false);
+            let _ = p.write_request_to_send(false);
+            self.port = Some(p);
+            self.begin_handshake();
+            return;
+        }
 
         // Keep DTR deasserted so GPIO0 is not held in download mode.
         match p
@@ -808,5 +835,61 @@ mod tests {
         let start = Instant::now();
         controller.close_and_wait(Duration::from_secs(1));
         assert!(start.elapsed() < Duration::from_millis(500));
+    }
+
+    #[test]
+    fn host_protocol_state_completes_handshake_with_firmware_session() {
+        use autosplatoon_protocol::{ControllerInput, UartSession, UartStep};
+
+        fn drive_handshake(host: &mut ProtocolState, fw: &mut UartSession, start: Instant) {
+            let mut t = start;
+            let mut tx_to_fw: Vec<u8> = vec![0xff; 10];
+            for _ in 0..8 {
+                let mut rx_from_fw = Vec::new();
+                for byte in tx_to_fw.drain(..) {
+                    match fw.feed_byte(byte) {
+                        UartStep::Reply(r) => rx_from_fw.push(r),
+                        UartStep::Resynced { reply } => rx_from_fw.push(reply),
+                        _ => {}
+                    }
+                }
+                if !rx_from_fw.is_empty() {
+                    host.on_bytes(&rx_from_fw, t);
+                }
+                t += Duration::from_millis(80);
+                match host.poll_reply(t) {
+                    ProtocolStep::Write(data) => tx_to_fw.extend_from_slice(data),
+                    ProtocolStep::BecameReady { .. } => return,
+                    other => panic!("unexpected handshake step: {other:?}"),
+                }
+            }
+            panic!("handshake did not complete within 8 rounds");
+        }
+
+        let t0 = Instant::now();
+        let mut host = ProtocolState::new();
+        let mut fw = UartSession::new();
+        host.connecting = true;
+
+        drive_handshake(&mut host, &mut fw, t0);
+        assert!(host.ready && !host.connecting);
+        assert!(fw.is_synced());
+
+        // Verify a real controller packet round-trips cleanly after handshake.
+        let pkt = input::controller_packet(input::BTN_A | input::BTN_L);
+        let mut decoded: Option<ControllerInput> = None;
+        for byte in pkt {
+            if let UartStep::Input(inp) = fw.feed_byte(byte) {
+                decoded = Some(inp);
+            }
+        }
+        let inp = decoded.expect("firmware should decode complete 9-byte packet");
+        assert!(inp.a && inp.l && !inp.b && !inp.r);
+
+        // Verify reset-free 0xFF resync from SyncedChocolate back through a fresh handshake.
+        host.reset();
+        host.connecting = true;
+        drive_handshake(&mut host, &mut fw, t0 + Duration::from_secs(1));
+        assert!(host.ready && fw.is_synced());
     }
 }

@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-AutoSplatoon 把图片转成 320 × 120 黑白斯普拉遁广场涂鸦，再通过串口驱动刷有 UARTSwitchCon 1.2 固件的传统 ESP32，模拟 Switch Pro 手柄自动绘制。构图、转换黑白、逐像素修图和导出 PNG 都可以在电脑上离线完成。
+AutoSplatoon 把图片转成 320 × 120 黑白斯普拉遁广场涂鸦，再通过串口驱动传统 ESP32 或 ESP32-S3 开发板，以无线 Switch Pro 手柄的方式自动绘制。构图、转换黑白、逐像素修图和导出 PNG 都可以在电脑上离线完成。
 
 [下载](#下载) · [准备图片](#准备图片) · [首次绘图](#首次绘图) · [硬件与排查](docs/hardware.zh-CN.md) · [本地开发](#本地开发)
 
@@ -20,7 +20,7 @@ AutoSplatoon 把图片转成 320 × 120 黑白斯普拉遁广场涂鸦，再通�
 
 [SHA-256 校验清单](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/SHA256SUMS.txt) · [v2.0.0 更新说明（英文）](docs/release-notes/v2.0.0.md)
 
-所有发行包都内置了 UARTSwitchCon 1.2 固件（`PRO-UART0.bin`）和 `espflash` 烧录器。Linux 上没有 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.0.0_amd64.AppImage`，也可以解压 `.tar.gz` 后运行。
+所有发行包都内置了校验后的传统 ESP32（经典蓝牙，支持 Switch 1 和 2）与 ESP32-S3（BLE，仅支持 Switch 2）Rust 固件以及 `espflash` 烧录器。Linux 上没有 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.0.0_amd64.AppImage`，也可以解压 `.tar.gz` 后运行。
 
 ## 准备图片
 
@@ -50,11 +50,11 @@ AutoSplatoon 把图片转成 320 × 120 黑白斯普拉遁广场涂鸦，再通�
 
 ## 首次绘图
 
-准备一块带 USB 转串口芯片的传统 ESP32 开发板（如 WROOM、WROVER、PICO）、一根支持数据传输的 USB 线以及一台 Nintendo Switch。内置固件使用经典蓝牙和 UART0（19200 波特率）。接线和芯片要求见 [docs/hardware.zh-CN.md](docs/hardware.zh-CN.md)。
+准备一块传统 ESP32 开发板（如 WROOM、WROVER、PICO，支持 Switch 1 和 2）或 ESP32-S3 开发板（仅支持 Switch 2）、一根支持数据传输的 USB 线以及一台 Nintendo Switch 主机。两套固件都兼容 UARTSwitchCon 1.2 串口协议（19200 波特率），ESP32-S3 同时监听 UART0 和原生 USB Serial/JTAG。芯片支持范围和配对细节见 [docs/hardware.zh-CN.md](docs/hardware.zh-CN.md)。
 
 1. 插上开发板，在右侧参数面板刷新并选中串口。
-2. 首次使用点击「烧录固件」。软件确认芯片为传统 ESP32 后将 `PRO-UART0.bin` 写入 `0x0`，原有固件会被覆盖。
-3. 点击「连接」重启开发板并打开串口，再打开「手动控制 / 配对」。在 Switch 的「更改握法 / 顺序」界面按住「L + R 配对」，等待软件提示手柄已连接。
+2. 首次使用点击「烧录固件」。软件会自动识别芯片为 ESP32 或 ESP32-S3，并将对应合并固件写入 `0x0`，原有固件会被覆盖。
+3. 点击「连接」打开串口，已配对的开发板会自动重连。首次配对可打开「手动控制 / 配对」，在 Switch 的「更改握法 / 顺序」界面按住「L + R 配对」，等待软件提示手柄已连接。长按板载 `BOOT` 键（`GPIO 0`）3 秒可清除配对信息。
 4. 导入图片或选择示例，调好构图和风格，检查眼睛、细线和小字是否清楚，必要时用黑笔或橡皮修补像素。
 5. 打开游戏涂鸦界面，清空画布，切到最小画笔并将光标停在 `(0, 0)`，关闭 Switch 自动休眠后点击「开始绘图」。默认按下和释放各 70 ms。绘图过程中可实时查看 `(行, 列)`，随时暂停、继续或停止，结束后可自动按 `−` 保存。
 

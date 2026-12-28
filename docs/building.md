@@ -10,11 +10,12 @@
 
 ## Workspace layout
 
-- `crates/autosplatoon-core/`: Image processing (`image`, `imageproc`, `resvg`), snake-scan planner, `spin_sleep` action queue, UARTSwitchCon 1.2 serial controller (`serialport`, `crc`), `espflash` firmware flasher, and settings.
+- `crates/autosplatoon-protocol/`: Shared `#![no_std]` UARTSwitchCon 1.2 wire protocol, CRC-8/SMBUS framing, reset-free resync session state machine, and Switch 1/2 controller payload codecs.
+- `crates/autosplatoon-core/`: Image processing (`image`, `imageproc`, `resvg`), snake-scan planner, `spin_sleep` action queue, serial controller (`serialport`), `espflash` dual-chip firmware flasher, and settings.
 - `src-tauri/`: Tauri v2 desktop shell, IPC commands, events, capabilities, and app icons.
 - `src/`: React 19, TypeScript, and Tailwind CSS v4 frontend.
 - `public/`: Bundled `SourceHanSansCN-VF.ttf` font and SVG icons/sample artwork.
-- `firmware/PRO-UART0.bin`: Embedded UARTSwitchCon 1.2 firmware image.
+- `firmware/`: Rust firmware crates (`esp32-bt`, `esp32s3-ble`), merged binaries (`autosplatoon-esp32-bt.bin`, `autosplatoon-esp32s3-ble.bin`), and `manifest.json`.
 
 ## Commands
 
@@ -31,4 +32,5 @@ pnpm tauri build
 
 - On Linux, add your user to the `dialout` group (or your distribution's equivalent) to access `/dev/ttyUSB*` and `/dev/ttyACM*`, then sign back in.
 - `pnpm tauri dev` builds the Rust backend and starts Vite on port `1420`.
-- `src-tauri/build.rs` and app startup both verify the length and SHA-256 checksum of `firmware/PRO-UART0.bin`.
+- `src-tauri/build.rs` and app startup both verify the length and SHA-256 checksum of both firmware images against `firmware/manifest.json`.
+- `.github/workflows/firmware.yml` cross-compiles both firmware images in official `espressif/idf-rust` containers using ESP-IDF `v5.5.7`.

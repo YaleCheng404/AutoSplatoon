@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-AutoSplatoon turns images into 320 × 120 black-and-white Splatoon plaza posts and drives an original ESP32 running UARTSwitchCon 1.2 over UART to draw them on Nintendo Switch. Image editing, pixel touch-ups, and PNG export run offline without any hardware.
+AutoSplatoon turns images into 320 × 120 black-and-white Splatoon plaza posts and drives an ESP32 or ESP32-S3 board over serial to draw them wirelessly as a Nintendo Switch Pro Controller. Image editing, pixel touch-ups, and PNG export run offline without any hardware.
 
 [Download](#download) · [Prepare an image](#prepare-an-image) · [First drawing](#first-drawing) · [Hardware and troubleshooting](docs/hardware.md) · [Build from source](docs/building.md)
 
@@ -20,7 +20,7 @@ AutoSplatoon turns images into 320 × 120 black-and-white Splatoon plaza posts a
 
 [SHA-256 checksums](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.0.0/SHA256SUMS.txt) · [Release notes](docs/release-notes/v2.0.0.md)
 
-Every package bundles UARTSwitchCon 1.2 (`PRO-UART0.bin`) and the built-in `espflash` flasher. On Linux without FUSE, run `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.0.0_amd64.AppImage` or extract the `.tar.gz` archive.
+Every package bundles verified Rust firmware for both original ESP32 (Bluetooth Classic, Switch 1 and 2) and ESP32-S3 (BLE, Switch 2) along with the built-in `espflash` flasher. On Linux without FUSE, run `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.0.0_amd64.AppImage` or extract the `.tar.gz` archive.
 
 ## Prepare an image
 
@@ -50,11 +50,11 @@ The settings panel exposes only the controls used by the active style: detail, d
 
 ## First drawing
 
-You need an original ESP32 board (WROOM, WROVER, or PICO) with a USB-to-serial chip, a USB data cable, and a Nintendo Switch. The bundled firmware uses Bluetooth Classic and UART0 at 19200 baud. See [docs/hardware.md](docs/hardware.md) for board details and wiring.
+You need an original ESP32 board (WROOM, WROVER, or PICO, for Switch 1 and 2) or an ESP32-S3 board (for Switch 2 only), a USB data cable, and a Nintendo Switch console. Both firmwares stay wire-compatible with UARTSwitchCon 1.2 at 19200 baud, and ESP32-S3 listens on both UART0 and native USB Serial/JTAG. See [docs/hardware.md](docs/hardware.md) for board compatibility and pairing notes.
 
-1. Connect the ESP32 over USB, refresh the serial port list, and select its port in the settings panel.
-2. Click **Flash firmware** on first use. AutoSplatoon checks that the chip is an original ESP32 before writing `PRO-UART0.bin` to `0x0`, which overwrites the board's existing firmware.
-3. Click **Connect** to reset the board and open the serial link, then open **Manual controls / Pairing**. Hold **Pair (L + R)** while the Switch is on the **Change Grip/Order** screen until the app reports that the controller is active.
+1. Connect the board over USB, refresh the serial port list, and select its port in the settings panel.
+2. Click **Flash firmware** on first use. AutoSplatoon detects ESP32 or ESP32-S3 automatically and writes the matching merged image to `0x0`, which overwrites the board's existing firmware.
+3. Click **Connect** to open the serial link. Paired boards reconnect on boot. For first-time pairing, open **Manual controls / Pairing** and hold **Pair (L + R)** while the Switch is on the **Change Grip/Order** screen until the app reports that the controller is active. Hold `BOOT` (`GPIO 0`) for 3 seconds to clear saved pairing.
 4. Load an image or sample, check the 320 × 120 preview, and touch up fine details like eyes or small text if needed.
 5. In Splatoon's drawing screen, clear the canvas, choose the smallest brush, move the cursor to `(0, 0)`, disable Switch Auto-Sleep, and click **Start**. Each button press and release lasts 70 ms by default. You can pause, resume, or stop at any time, and press `−` automatically to save when finished.
 

@@ -1,4 +1,4 @@
-//! Embedded UARTSwitchCon 1.2 firmware verification and ESP32 flashing via espflash.
+//! Embedded dual-chip Rust firmware verification and auto-detected ESP32/ESP32-S3 flashing via espflash.
 
 use espflash::connection::{Connection, ResetAfterOperation, ResetBeforeOperation};
 use espflash::flasher::Flasher;
@@ -11,12 +11,33 @@ use std::sync::Arc;
 use std::time::Duration;
 use thiserror::Error;
 
-pub const EXPECTED_FIRMWARE_LEN: usize = 648_768;
-pub const EXPECTED_FIRMWARE_SHA256: &str =
-    "d8b2e49b221bb363ef1d72908582ce48690e3b9538500aeb77f470b433b66039";
-
-const FIRMWARE_BYTES: &[u8] = include_bytes!("../../../firmware/PRO-UART0.bin");
+const FIRMWARE_MANIFEST_JSON: &str = include_str!("../../../firmware/manifest.json");
+const ESP32_FIRMWARE_BYTES: &[u8] = include_bytes!("../../../firmware/autosplatoon-esp32-bt.bin");
+const ESP32S3_FIRMWARE_BYTES: &[u8] = include_bytes!("../../../firmware/autosplatoon-esp32s3-ble.bin");
 const FLASH_BAUD: u32 = 230_400;
+
+#[derive(Deserialize)]
+struct Manifest {
+    targets: ManifestTargets,
+}
+
+#[derive(Deserialize)]
+struct ManifestTargets {
+    esp32: FirmwareEntry,
+    esp32s3: FirmwareEntry,
+}
+
+#[derive(Deserialize)]
+struct FirmwareEntry {
+    length: usize,
+    sha256: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct VerifiedFirmwares {
+    pub esp32: &'static [u8],
+    pub esp32s3: &'static [u8],
+}
 
 #[derive(Debug, Error)]
 pub enum FlashError {
@@ -26,7 +47,7 @@ pub enum FlashError {
     NoPort,
     #[error("Flashing canceled")]
     Canceled,
-    #[error("Unsupported chip detected ({0}); only original ESP32 is supported")]
+    #[error("Unsupported chip detected ({0}); only ESP32 and ESP32-S3 are supported")]
     UnsupportedChip(String),
     #[error("Serial port error: {0}")]
     Serial(String),
@@ -45,16 +66,25 @@ pub struct FlashProgress {
     pub error: Option<String>,
 }
 
-/// Verify the compile-time embedded `PRO-UART0.bin` matches its pinned length and SHA-256 digest.
-pub fn verified_firmware() -> Result<&'static [u8], FlashError> {
-    if FIRMWARE_BYTES.len() != EXPECTED_FIRMWARE_LEN {
+fn verify_blob(bytes: &'static [u8], entry: &FirmwareEntry) -> Result<&'static [u8], FlashError> {
+    if bytes.len() != entry.length {
         return Err(FlashError::FirmwareChecksum);
     }
-    let digest = hex::encode(Sha256::digest(FIRMWARE_BYTES));
-    if digest != EXPECTED_FIRMWARE_SHA256 {
+    let digest = hex::encode(Sha256::digest(bytes));
+    if digest != entry.sha256 {
         return Err(FlashError::FirmwareChecksum);
     }
-    Ok(FIRMWARE_BYTES)
+    Ok(bytes)
+}
+
+/// Verify both compile-time embedded merged images against `firmware/manifest.json`.
+pub fn verified_firmware() -> Result<VerifiedFirmwares, FlashError> {
+    let manifest: Manifest =
+        serde_json::from_str(FIRMWARE_MANIFEST_JSON).map_err(|_| FlashError::FirmwareChecksum)?;
+    Ok(VerifiedFirmwares {
+        esp32: verify_blob(ESP32_FIRMWARE_BYTES, &manifest.targets.esp32)?,
+        esp32s3: verify_blob(ESP32S3_FIRMWARE_BYTES, &manifest.targets.esp32s3)?,
+    })
 }
 
 fn lookup_usb_info(port_name: &str) -> UsbPortInfo {
@@ -90,7 +120,7 @@ fn emit_log<F: FnMut(FlashProgress)>(on_progress: &mut F, percent: u8, msg: impl
     });
 }
 
-fn connect_esp32_flasher<F: FnMut(FlashProgress)>(
+fn connect_flasher<F: FnMut(FlashProgress)>(
     port_name: &str,
     cancel: &AtomicBool,
     on_progress: &mut F,
@@ -121,14 +151,7 @@ fn connect_esp32_flasher<F: FnMut(FlashProgress)>(
         if cancel.load(Ordering::SeqCst) {
             return Err(FlashError::Canceled);
         }
-        match Flasher::try_connect(
-            connection,
-            true,
-            false,
-            false,
-            Some(Chip::Esp32),
-            Some(FLASH_BAUD),
-        ) {
+        match Flasher::try_connect(connection, true, false, false, None, Some(FLASH_BAUD)) {
             Ok(flasher) => return Ok(flasher),
             Err(boxed) => {
                 let (err, returned) = *boxed;
@@ -137,7 +160,7 @@ fn connect_esp32_flasher<F: FnMut(FlashProgress)>(
                         return Err(FlashError::UnsupportedChip(found));
                     }
                     espflash::Error::Connection(_) if attempt == 1 => {
-                        emit_log(on_progress, 1, "Retrying ESP32 connection...");
+                        emit_log(on_progress, 1, "Retrying connection...");
                         connection = returned;
                         last_err = Some(err);
                     }
@@ -154,7 +177,7 @@ fn connect_esp32_flasher<F: FnMut(FlashProgress)>(
                             true,
                             false,
                             false,
-                            Some(Chip::Esp32),
+                            None,
                             Some(FLASH_BAUD),
                         )
                         .map_err(|b| match b.0 {
@@ -175,11 +198,11 @@ fn connect_esp32_flasher<F: FnMut(FlashProgress)>(
     Err(FlashError::Flash(
         last_err
             .map(|e| e.to_string())
-            .unwrap_or_else(|| "Could not connect to ESP32".into()),
+            .unwrap_or_else(|| "Could not connect to board".into()),
     ))
 }
 
-/// Flash `PRO-UART0.bin` to `0x0` at 230400 baud after confirming the connected chip is classic ESP32.
+/// Auto-detect classic ESP32 or ESP32-S3 and flash the matching merged image to `0x0` at 230400 baud.
 pub fn flash_firmware<F>(
     port_name: &str,
     cancel: Arc<AtomicBool>,
@@ -191,7 +214,7 @@ where
     if port_name.trim().is_empty() {
         return Err(FlashError::NoPort);
     }
-    let firmware = verified_firmware()?;
+    let firmwares = verified_firmware()?;
 
     emit_log(&mut on_progress, 0, format!("Connecting to {port_name}..."));
 
@@ -199,13 +222,30 @@ where
         return Err(FlashError::Canceled);
     }
 
-    let mut flasher = connect_esp32_flasher(port_name, &cancel, &mut on_progress)?;
+    let mut flasher = connect_flasher(port_name, &cancel, &mut on_progress)?;
 
     if cancel.load(Ordering::SeqCst) {
         return Err(FlashError::Canceled);
     }
 
-    emit_log(&mut on_progress, 5, "ESP32 verified. Flashing at 230400 baud...");
+    let chip = flasher.chip();
+    let (selected, label) = match chip {
+        Chip::Esp32 => (
+            firmwares.esp32,
+            "ESP32 (Bluetooth Classic, Switch 1 & 2)",
+        ),
+        Chip::Esp32s3 => (firmwares.esp32s3, "ESP32-S3 (BLE, Switch 2)"),
+        other => {
+            let _ = flasher.connection().reset_after(true, other);
+            return Err(FlashError::UnsupportedChip(other.to_string()));
+        }
+    };
+
+    emit_log(
+        &mut on_progress,
+        5,
+        format!("Detected {label}. Flashing at {FLASH_BAUD} baud..."),
+    );
 
     let mut progress_cb = CallbackBridge {
         total_chunks: 1,
@@ -215,7 +255,7 @@ where
     };
 
     flasher
-        .write_bin_to_flash(0x0, firmware, &mut progress_cb)
+        .write_bin_to_flash(0x0, selected, &mut progress_cb)
         .map_err(|e| {
             if cancel.load(Ordering::SeqCst) {
                 FlashError::Canceled
@@ -230,7 +270,7 @@ where
 
     on_progress(FlashProgress {
         percent: 100,
-        log_line: Some("Done. Board reset to UARTSwitchCon 1.2.".into()),
+        log_line: Some(format!("Done. Board reset to AutoSplatoon firmware for {label}.")),
         done: true,
         success: true,
         canceled: false,
@@ -288,34 +328,89 @@ impl<F: FnMut(FlashProgress)> ProgressCallbacks for CallbackBridge<'_, F> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input;
+    use crate::serial::{list_serial_ports, SerialController};
+    use std::time::Instant;
 
     #[test]
-    fn bundled_firmware_matches_pinned_checksum() {
-        let data = verified_firmware().expect("bundled firmware should verify");
-        assert_eq!(data.len(), 648_768);
+    fn bundled_firmwares_match_manifest_checksums() {
+        let data = verified_firmware().expect("bundled firmwares should verify");
+        assert!(!data.esp32.is_empty());
+        assert!(!data.esp32s3.is_empty());
     }
 
     #[test]
-    #[ignore = "Requires live ESP32 hardware; set AUTOSPLATOON_TEST_PORT"]
+    #[ignore = "Requires live ESP32 or ESP32-S3 hardware; set AUTOSPLATOON_TEST_PORT"]
     fn hardware_probe_readonly() {
         let port = std::env::var("AUTOSPLATOON_TEST_PORT").expect("AUTOSPLATOON_TEST_PORT not set");
         let cancel = AtomicBool::new(false);
-        let mut flasher = connect_esp32_flasher(&port, &cancel, &mut |p| {
+        let mut flasher = connect_flasher(&port, &cancel, &mut |p| {
             if let Some(line) = p.log_line {
                 println!("[probe] {line}");
             }
         })
-        .expect("should connect to ESP32 without writing flash");
+        .expect("should connect without writing flash");
 
         let info = flasher.device_info().expect("device_info should succeed");
         println!(
             "[probe] chip={:?} flash_size={:?} mac={:?} xtal={:?}",
             info.chip, info.flash_size, info.mac_address, info.crystal_frequency
         );
-        assert_eq!(info.chip, Chip::Esp32);
+        assert!(matches!(info.chip, Chip::Esp32 | Chip::Esp32s3));
         flasher
             .connection()
-            .reset_after(true, Chip::Esp32)
+            .reset_after(true, info.chip)
             .expect("hard reset should succeed");
+    }
+
+    #[test]
+    #[ignore = "Flashes live ESP32 or ESP32-S3 hardware and checks handshake; set AUTOSPLATOON_TEST_PORT"]
+    fn hardware_flash_and_handshake_test() {
+        let port = std::env::var("AUTOSPLATOON_TEST_PORT").expect("AUTOSPLATOON_TEST_PORT not set");
+        flash_firmware(&port, Arc::new(AtomicBool::new(false)), |p| {
+            if let Some(line) = p.log_line {
+                println!("[flash {}%] {line}", p.percent);
+            }
+        })
+        .expect("flash_firmware should succeed");
+
+        // Wait for reboot and potential ESP32-S3 native USB Serial/JTAG re-enumeration.
+        std::thread::sleep(Duration::from_secs(2));
+        let wait_start = Instant::now();
+        while wait_start.elapsed() < Duration::from_secs(5) {
+            if list_serial_ports()
+                .iter()
+                .any(|p| p.port_name.eq_ignore_ascii_case(&port))
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+
+        let serial = SerialController::new(|_| {});
+        serial.open(port.clone());
+
+        let deadline = Instant::now() + Duration::from_secs(8);
+        let snap = loop {
+            let s = serial.snapshot();
+            if s.ready {
+                break s;
+            }
+            if let Some(err) = s.error {
+                serial.close_and_wait(Duration::from_secs(2));
+                panic!("handshake failed on {port}: {err} (status={})", s.status_code);
+            }
+            assert!(
+                Instant::now() < deadline,
+                "timed out waiting for handshake on {port} (last status={})",
+                s.status_code
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        };
+
+        serial.send_action(input::NO_INPUT);
+        std::thread::sleep(Duration::from_millis(200));
+        println!("[handshake] ok: {snap:?}");
+        serial.close_and_wait(Duration::from_secs(2));
     }
 }

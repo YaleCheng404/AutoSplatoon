@@ -7,9 +7,7 @@ pub mod samples;
 pub mod serial;
 pub mod settings;
 
-pub use flasher::{
-    verified_firmware, FlashError, FlashProgress, EXPECTED_FIRMWARE_LEN, EXPECTED_FIRMWARE_SHA256,
-};
+pub use flasher::{verified_firmware, FlashError, FlashProgress, VerifiedFirmwares};
 pub use image_processor::{
     apply_pixel_edits, encode_png, fit_to_canvas, process_image, CompositionTransform,
     HalftoneSize, LoadedImage, PixelEdit, Preset, ProcessOptions, ProcessedResult, CANVAS_HEIGHT,

@@ -77,17 +77,17 @@ export const en: TranslationDict = {
   sharpen: "Sharpen",
 
   // Inspector - ESP32 Device
-  sectionDevice: "ESP32 device",
+  sectionDevice: "ESP32 / S3 device",
   noPorts: "No serial ports",
   refreshPorts: "Refresh",
   connect: "Connect",
   connecting: "Connecting…",
   disconnect: "Disconnect",
-  connectTip: "Connecting resets the ESP32. Disconnect and reconnect if pairing stops working.",
+  connectTip: "Connecting resets classic ESP32 boards and resyncs ESP32-S3 native USB ports without dropping USB. Hold BOOT for 3 seconds to clear saved pairing.",
   manualControl: "Manual controls / Pairing",
   flashFirmware: "Flash firmware",
   driverHelp: "Port missing?",
-  driverBody: "Make sure you use a USB data cable. On Linux, add your user to the dialout group and sign back in.",
+  driverBody: "Make sure you use a USB data cable. ESP32-S3 native USB ports rarely need a driver, while CP210x and CH340 bridges may. On Linux, add your user to the dialout group and sign back in.",
   driverCp210x: "CP210x driver",
   driverCh340: "CH340 driver",
 
@@ -124,8 +124,8 @@ export const en: TranslationDict = {
 
   // Serial status codes
   serialDisconnected: "Disconnected",
-  serialRestarting: "Restarting ESP32…",
-  serialConnecting: "Connecting to ESP32…",
+  serialRestarting: "Restarting board…",
+  serialConnecting: "Connecting to board…",
   serialConnectingNoReset: "Connecting without auto-reset. Press RST manually if needed.",
   serialReady: "Connected. Pair on the Switch.",
   serialReadyNoReset: "Connected without auto-reset. Press RST manually if pairing fails.",
@@ -136,7 +136,7 @@ export const en: TranslationDict = {
   serialTimeoutNoReset: "Connection timed out. Press RST and reconnect.",
   serialPacketRejected: "Device rejected a packet; drawing stopped.",
   serialOpenFailed: "Cannot open port: {detail}",
-  serialResetFailed: "Cannot reset ESP32: {detail}",
+  serialResetFailed: "Cannot reset board: {detail}",
   serialResetReleaseFailed: "Cannot release reset line: {detail}",
   serialWriteFailed: "Serial write failed: {detail}",
   serialError: "Serial error: {detail}",
@@ -156,9 +156,9 @@ export const en: TranslationDict = {
   holdHint: "Hold to press, release to let go",
 
   // Flash Firmware Modal
-  flashTitle: "Flash ESP32 firmware",
-  flashSubtitle: "UARTSwitchCon 1.2 · UART0",
-  flashDesc: "Port: {port}. The flasher checks for an original ESP32 before writing and overwrites the current firmware. If the board fails to enter download mode, hold BOOT and retry.",
+  flashTitle: "Flash ESP32 / ESP32-S3 firmware",
+  flashSubtitle: "Auto-detect chip · Bluetooth Classic / BLE",
+  flashDesc: "Port: {port}. AutoSplatoon detects classic ESP32 (Bluetooth Classic for Switch 1 and 2) or ESP32-S3 (BLE for Switch 2 only) and flashes the matching image, overwriting the current firmware. If the board fails to enter download mode, hold BOOT and retry.",
   flashNoPort: "Select a serial port first.",
   flashStart: "Flash",
   flashCancel: "Cancel",
@@ -173,9 +173,9 @@ export const en: TranslationDict = {
   guideDone: "Got it",
   guideSteps: [
     "Pick a sample or drop an image, adjust style and framing, touch up pixels if needed, or export a 320 × 120 PNG.",
-    "Connect an original ESP32 board over a USB data cable and select its serial port.",
-    "Click Flash firmware once to write the bundled UARTSwitchCon 1.2 image.",
-    "Click Connect to restart the board, open Manual controls / Pairing, and hold L + R on the Switch Change Grip/Order screen.",
+    "Connect an original ESP32 (Switch 1 and 2) or ESP32-S3 (Switch 2 only) board over a USB data cable and select its serial port.",
+    "Click Flash firmware once. AutoSplatoon detects the chip and writes the matching firmware.",
+    "Click Connect to open the port. Paired boards reconnect on boot. For first-time pairing, open Manual controls / Pairing and hold L + R on the Switch Change Grip/Order screen. Hold BOOT for 3 seconds to clear saved pairing.",
     "Open Splatoon's drawing screen, clear the canvas, choose the smallest brush, and move the cursor to (0, 0).",
     "Turn off Switch Auto-Sleep and click Start. Track progress by row and column, pause or resume anytime, or save automatically with −.",
   ],
