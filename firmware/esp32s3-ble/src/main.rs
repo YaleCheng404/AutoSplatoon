@@ -17,16 +17,12 @@ enum SerialChannel {
 }
 
 fn uart_init() {
-    let cfg = sys::uart_config_t {
-        baud_rate: BAUD_RATE as i32,
-        data_bits: sys::uart_word_length_t_UART_DATA_8_BITS,
-        parity: sys::uart_parity_t_UART_PARITY_DISABLE,
-        stop_bits: sys::uart_stop_bits_t_UART_STOP_BITS_1,
-        flow_ctrl: sys::uart_hw_flowcontrol_t_UART_HW_FLOWCTRL_DISABLE,
-        rx_flow_ctrl_thresh: 0,
-        source_clk: sys::soc_periph_uart_clk_src_legacy_t_UART_SCLK_DEFAULT,
-        flags: sys::uart_config_t__bindgen_ty_1::default(),
-    };
+    let mut cfg: sys::uart_config_t = unsafe { std::mem::zeroed() };
+    cfg.baud_rate = BAUD_RATE as i32;
+    cfg.data_bits = sys::uart_word_length_t_UART_DATA_8_BITS;
+    cfg.parity = sys::uart_parity_t_UART_PARITY_DISABLE;
+    cfg.stop_bits = sys::uart_stop_bits_t_UART_STOP_BITS_1;
+    cfg.flow_ctrl = sys::uart_hw_flowcontrol_t_UART_HW_FLOWCTRL_DISABLE;
     unsafe {
         sys::uart_param_config(UART_PORT, &cfg);
         sys::uart_set_pin(

@@ -118,16 +118,12 @@ fn uart_write_byte(byte: u8) {
 }
 
 fn uart_init() {
-    let cfg = sys::uart_config_t {
-        baud_rate: BAUD_RATE as i32,
-        data_bits: sys::uart_word_length_t_UART_DATA_8_BITS,
-        parity: sys::uart_parity_t_UART_PARITY_DISABLE,
-        stop_bits: sys::uart_stop_bits_t_UART_STOP_BITS_1,
-        flow_ctrl: sys::uart_hw_flowcontrol_t_UART_HW_FLOWCTRL_DISABLE,
-        rx_flow_ctrl_thresh: 0,
-        source_clk: sys::soc_periph_uart_clk_src_legacy_t_UART_SCLK_DEFAULT,
-        flags: sys::uart_config_t__bindgen_ty_1::default(),
-    };
+    let mut cfg: sys::uart_config_t = unsafe { std::mem::zeroed() };
+    cfg.baud_rate = BAUD_RATE as i32;
+    cfg.data_bits = sys::uart_word_length_t_UART_DATA_8_BITS;
+    cfg.parity = sys::uart_parity_t_UART_PARITY_DISABLE;
+    cfg.stop_bits = sys::uart_stop_bits_t_UART_STOP_BITS_1;
+    cfg.flow_ctrl = sys::uart_hw_flowcontrol_t_UART_HW_FLOWCTRL_DISABLE;
     unsafe {
         sys::uart_param_config(UART_PORT, &cfg);
         sys::uart_set_pin(
@@ -317,32 +313,17 @@ fn bt_init(bt_mac: [u8; 6]) {
         let _ = sys::esp_base_mac_addr_set(bt_mac.as_ptr());
         let _ = sys::esp_bt_controller_mem_release(sys::esp_bt_mode_t_ESP_BT_MODE_BLE);
 
-        let mut cfg = sys::esp_bt_controller_config_t {
-            controller_task_stack_size: sys::ESP_TASK_BT_CONTROLLER_STACK as u16,
-            controller_task_prio: sys::ESP_TASK_BT_CONTROLLER_PRIO as u8,
-            hci_uart_no: 1,
-            hci_uart_baudrate: 921_600,
-            scan_duplicate_mode: 0,
-            scan_duplicate_type: 0,
-            normal_adv_size: 200,
-            mesh_adv_size: 0,
-            send_adv_reserved_size: 1000,
-            controller_debug_flag: 0,
-            mode: sys::esp_bt_mode_t_ESP_BT_MODE_CLASSIC_BT as u8,
-            ble_max_conn: 0,
-            bt_max_acl_conn: 2,
-            bt_sco_datapath: 0,
-            auto_latency: false,
-            bt_legacy_auth_vs_evt: false,
-            bt_max_sync_conn: 0,
-            ble_sca: 0,
-            pcm_role: 0,
-            pcm_polar: 0,
-            hli: false,
-            dup_list_refresh_period: 0,
-            ble_scan_backoff: false,
-            magic: sys::ESP_BT_CONTROLLER_CONFIG_MAGIC_VAL,
-        };
+        let mut cfg: sys::esp_bt_controller_config_t = std::mem::zeroed();
+        cfg.controller_task_stack_size = sys::ESP_TASK_BT_CONTROLLER_STACK as u16;
+        cfg.controller_task_prio = sys::ESP_TASK_BT_CONTROLLER_PRIO as u8;
+        cfg.hci_uart_no = 1;
+        cfg.hci_uart_baudrate = 921_600;
+        cfg.normal_adv_size = 200;
+        cfg.send_adv_reserved_size = 1000;
+        cfg.mode = sys::esp_bt_mode_t_ESP_BT_MODE_CLASSIC_BT as u8;
+        cfg.bt_max_acl_conn = 2;
+        cfg.enc_key_sz_min = 7;
+        cfg.magic = sys::ESP_BT_CONTROLLER_CONFIG_MAGIC_VAL;
         assert_eq!(sys::esp_bt_controller_init(&mut cfg), sys::ESP_OK);
         assert_eq!(
             sys::esp_bt_controller_enable(sys::esp_bt_mode_t_ESP_BT_MODE_CLASSIC_BT),
@@ -351,7 +332,7 @@ fn bt_init(bt_mac: [u8; 6]) {
         assert_eq!(sys::esp_bluedroid_init(), sys::ESP_OK);
         assert_eq!(sys::esp_bluedroid_enable(), sys::ESP_OK);
 
-        let mut iocap = sys::esp_bt_io_cap_t_ESP_BT_IO_CAP_NONE;
+        let mut iocap: sys::esp_bt_io_cap_t = sys::ESP_BT_IO_CAP_NONE as u8;
         let _ = sys::esp_bt_gap_set_security_param(
             sys::esp_bt_sp_param_t_ESP_BT_SP_IOCAP_MODE,
             ptr::addr_of_mut!(iocap).cast(),
