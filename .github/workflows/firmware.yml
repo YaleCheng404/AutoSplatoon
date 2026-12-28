@@ -1,0 +1,83 @@
+name: Build ESP32 and ESP32-S3 firmware
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "firmware/**"
+      - "crates/autosplatoon-protocol/**"
+      - ".github/workflows/firmware.yml"
+  pull_request:
+    paths:
+      - "firmware/**"
+      - "crates/autosplatoon-protocol/**"
+      - ".github/workflows/firmware.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-protocol:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test shared protocol crate
+        run: cargo test -p autosplatoon-protocol
+
+  build-firmware:
+    needs: [test-protocol]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - chip: esp32
+            crate_dir: firmware/esp32-bt
+            target: xtensa-esp32-espidf
+            bin_name: autosplatoon-esp32-bt
+            image: espressif/idf-rust:esp32_latest
+          - chip: esp32s3
+            crate_dir: firmware/esp32s3-ble
+            target: xtensa-esp32s3-espidf
+            bin_name: autosplatoon-esp32s3-ble
+            image: espressif/idf-rust:esp32s3_latest
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build merged firmware image
+        shell: bash
+        env:
+          ESP_IDF_VERSION: v5.5.7
+        run: |
+          set -euo pipefail
+          if [ -f /home/esp/export-esp.sh ]; then
+            source /home/esp/export-esp.sh
+          elif [ -f "$HOME/export-esp.sh" ]; then
+            source "$HOME/export-esp.sh"
+          fi
+          git config --global --add safe.directory '*'
+          cd "${{ matrix.crate_dir }}"
+          rustc --version
+          cargo --version
+          which espflash || cargo install espflash --locked
+          cargo build --release
+          mkdir -p ../../firmware-out
+          espflash save-image \
+            --chip "${{ matrix.chip }}" \
+            --merge \
+            --flash-size 4mb \
+            --partition-table partitions.csv \
+            "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" \
+            "../../firmware-out/${{ matrix.bin_name }}.bin"
+          cd ../../firmware-out
+          sha256sum "${{ matrix.bin_name }}.bin" > "${{ matrix.bin_name }}.sha256"
+          ls -lh
+          cat "${{ matrix.bin_name }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autosplatoon-firmware-${{ matrix.chip }}
+          path: firmware-out/*
+          if-no-files-found: error

@@ -8,6 +8,7 @@ repository.workspace = true
 description = "Pure-Rust image processing, Switch Pro Controller serial protocol, drawing planner, and ESP32 firmware flasher for AutoSplatoon."
 
 [dependencies]
+autosplatoon-protocol = { path = "../autosplatoon-protocol" }
 base64 = "0.23"
 crc = "3.4"
 espflash = { version = "4.7", default-features = false, features = ["serialport"] }

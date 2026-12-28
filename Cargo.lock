@@ -247,6 +247,7 @@ dependencies = [
 name = "autosplatoon-core"
 version = "2.0.0"
 dependencies = [
+ "autosplatoon-protocol",
  "base64 0.23.1",
  "crc",
  "espflash",
@@ -262,6 +263,13 @@ dependencies = [
  "spin_sleep",
  "tempfile",
  "thiserror 2.0.24",
+]
+
+[[package]]
+name = "autosplatoon-protocol"
+version = "2.0.0"
+dependencies = [
+ "crc",
 ]
 
 [[package]]

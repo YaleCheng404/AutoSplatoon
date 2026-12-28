@@ -1,5 +1,6 @@
 [workspace]
-members = ["crates/autosplatoon-core", "src-tauri"]
+members = ["crates/autosplatoon-protocol", "crates/autosplatoon-core", "src-tauri"]
+exclude = ["firmware/esp32-bt", "firmware/esp32s3-ble"]
 resolver = "2"
 
 [workspace.package]

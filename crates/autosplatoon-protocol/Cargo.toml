@@ -1,0 +1,11 @@
+[package]
+name = "autosplatoon-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Shared no_std wire protocol, Switch 1 Classic BT HID reports, and Switch 2 BLE input mapping for AutoSplatoon."
+
+[dependencies]
+crc = { version = "3.4", default-features = false }
