@@ -45,19 +45,21 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: ${{ matrix.image }}
+      options: --user root
     steps:
       - uses: actions/checkout@v4
       - name: Build merged firmware image
         shell: bash
         env:
           ESP_IDF_VERSION: v5.5.7
+          RUSTUP_HOME: /home/esp/.rustup
+          CARGO_HOME: /home/esp/.cargo
         run: |
           set -euo pipefail
           if [ -f /home/esp/export-esp.sh ]; then
             source /home/esp/export-esp.sh
-          elif [ -f "$HOME/export-esp.sh" ]; then
-            source "$HOME/export-esp.sh"
           fi
+          export PATH="/home/esp/.cargo/bin:$PATH"
           git config --global --add safe.directory '*'
           cd "${{ matrix.crate_dir }}"
           rustc --version
