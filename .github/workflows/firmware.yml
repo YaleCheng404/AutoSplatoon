@@ -48,6 +48,15 @@ jobs:
       options: --user root
     steps:
       - uses: actions/checkout@v4
+      - name: Cache ESP-IDF and tools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ matrix.crate_dir }}/.embuild
+            ${{ matrix.crate_dir }}/target
+          key: idf-rust-${{ matrix.chip }}-v5.5.7-${{ hashFiles(format('{0}/Cargo.toml', matrix.crate_dir), format('{0}/sdkconfig.defaults', matrix.crate_dir), format('{0}/partitions.csv', matrix.crate_dir)) }}
+          restore-keys: |
+            idf-rust-${{ matrix.chip }}-v5.5.7-
       - name: Build merged firmware image
         shell: bash
         env:
@@ -65,6 +74,12 @@ jobs:
           rustc --version
           cargo --version
           which espflash || cargo install espflash --locked
+          PART_FILE="$(pwd)/partitions.csv"
+          cat > /tmp/ci-partitions.defaults <<EOF
+          CONFIG_PARTITION_TABLE_CUSTOM=y
+          CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="${PART_FILE}"
+          EOF
+          export ESP_IDF_SDKCONFIG_DEFAULTS="sdkconfig.defaults;/tmp/ci-partitions.defaults"
           cargo build --release
           mkdir -p ../../firmware-out
           espflash save-image \
