@@ -6,17 +6,12 @@ use autosplatoon_protocol::switch1_pro::{
 };
 use autosplatoon_protocol::{ControllerInput, UartSession, UartStep, BAUD_RATE, RESP_USB_ACK};
 use esp_idf_sys as sys;
-use std::ffi::CString;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const UART_PORT: sys::uart_port_t = sys::uart_port_t_UART_NUM_0;
-const BOOT_GPIO: sys::gpio_num_t = sys::gpio_num_t_GPIO_NUM_0;
-const NVS_NAMESPACE: &str = "autosplatoon";
-const NVS_KEY_MAC: &str = "bt_mac";
-const NVS_KEY_PEER: &str = "peer_bda";
 
 static CURRENT_INPUT: Mutex<ControllerInput> = Mutex::new(ControllerInput::neutral());
 static UART_SYNCED: AtomicBool = AtomicBool::new(false);
@@ -37,59 +32,6 @@ fn nvs_init() {
     }
 }
 
-fn nvs_read_6(key: &str) -> Option<[u8; 6]> {
-    let ns = CString::new(NVS_NAMESPACE).ok()?;
-    let k = CString::new(key).ok()?;
-    let mut handle: sys::nvs_handle_t = 0;
-    unsafe {
-        if sys::nvs_open(ns.as_ptr(), sys::nvs_open_mode_t_NVS_READONLY, &mut handle) != sys::ESP_OK
-        {
-            return None;
-        }
-        let mut buf = [0u8; 6];
-        let mut len = buf.len();
-        let err = sys::nvs_get_blob(handle, k.as_ptr(), buf.as_mut_ptr().cast(), &mut len);
-        sys::nvs_close(handle);
-        if err == sys::ESP_OK && len == 6 {
-            Some(buf)
-        } else {
-            None
-        }
-    }
-}
-
-fn nvs_write_6(key: &str, value: &[u8; 6]) {
-    let (Ok(ns), Ok(k)) = (CString::new(NVS_NAMESPACE), CString::new(key)) else {
-        return;
-    };
-    let mut handle: sys::nvs_handle_t = 0;
-    unsafe {
-        if sys::nvs_open(ns.as_ptr(), sys::nvs_open_mode_t_NVS_READWRITE, &mut handle) != sys::ESP_OK
-        {
-            return;
-        }
-        let _ = sys::nvs_set_blob(handle, k.as_ptr(), value.as_ptr().cast(), value.len());
-        let _ = sys::nvs_commit(handle);
-        sys::nvs_close(handle);
-    }
-}
-
-fn nvs_erase_key(key: &str) {
-    let (Ok(ns), Ok(k)) = (CString::new(NVS_NAMESPACE), CString::new(key)) else {
-        return;
-    };
-    let mut handle: sys::nvs_handle_t = 0;
-    unsafe {
-        if sys::nvs_open(ns.as_ptr(), sys::nvs_open_mode_t_NVS_READWRITE, &mut handle) != sys::ESP_OK
-        {
-            return;
-        }
-        let _ = sys::nvs_erase_key(handle, k.as_ptr());
-        let _ = sys::nvs_commit(handle);
-        sys::nvs_close(handle);
-    }
-}
-
 fn generate_nintendo_mac() -> [u8; 6] {
     let mut mac = [0xd4, 0xf0, 0x57, 0, 0, 0];
     unsafe {
@@ -102,13 +44,19 @@ fn generate_nintendo_mac() -> [u8; 6] {
     mac
 }
 
-fn load_or_create_bt_mac() -> [u8; 6] {
-    if let Some(saved) = nvs_read_6(NVS_KEY_MAC) {
-        return saved;
+fn erase_all_bt_bonds() {
+    unsafe {
+        let mut dev_num = sys::esp_bt_gap_get_bond_device_num();
+        if dev_num > 0 {
+            let mut list = vec![[0u8; 6]; dev_num as usize];
+            if sys::esp_bt_gap_get_bond_device_list(&mut dev_num, list.as_mut_ptr()) == sys::ESP_OK
+            {
+                for bda in list.iter_mut().take(dev_num as usize) {
+                    let _ = sys::esp_bt_gap_remove_bond_device(bda.as_mut_ptr());
+                }
+            }
+        }
     }
-    let generated = generate_nintendo_mac();
-    nvs_write_6(NVS_KEY_MAC, &generated);
-    generated
 }
 
 fn uart_write_byte(byte: u8) {
@@ -144,17 +92,8 @@ fn uart_init() {
     }
 }
 
-fn boot_button_init() {
-    let cfg = sys::gpio_config_t {
-        pin_bit_mask: 1u64 << (BOOT_GPIO as u32),
-        mode: sys::gpio_mode_t_GPIO_MODE_INPUT,
-        pull_up_en: sys::gpio_pullup_t_GPIO_PULLUP_ENABLE,
-        pull_down_en: sys::gpio_pulldown_t_GPIO_PULLDOWN_DISABLE,
-        intr_type: sys::gpio_int_type_t_GPIO_INTR_DISABLE,
-    };
-    unsafe {
-        sys::gpio_config(&cfg);
-    }
+fn next_timer() -> u8 {
+    REPORT_TIMER.fetch_add(1, Ordering::Relaxed)
 }
 
 fn make_pro_cod() -> sys::esp_bt_cod_t {
@@ -163,37 +102,6 @@ fn make_pro_cod() -> sys::esp_bt_cod_t {
     cod.set_major(5);
     cod.set_service(1);
     cod
-}
-
-fn clear_bonds_and_restart() -> ! {
-    unsafe {
-        let _ = sys::esp_bt_hid_device_virtual_cable_unplug();
-    }
-    std::thread::sleep(Duration::from_millis(250));
-    unsafe {
-        let _ = sys::esp_bt_hid_device_disconnect();
-        let mut dev_num = sys::esp_bt_gap_get_bond_device_num();
-        if dev_num > 0 {
-            let mut list = vec![[0u8; 6]; dev_num as usize];
-            if sys::esp_bt_gap_get_bond_device_list(&mut dev_num, list.as_mut_ptr()) == sys::ESP_OK
-            {
-                for bda in list.iter_mut().take(dev_num as usize) {
-                    let _ = sys::esp_bt_gap_remove_bond_device(bda.as_mut_ptr());
-                }
-            }
-        }
-    }
-    nvs_erase_key(NVS_KEY_PEER);
-    let next_mac = generate_nintendo_mac();
-    nvs_write_6(NVS_KEY_MAC, &next_mac);
-    std::thread::sleep(Duration::from_millis(120));
-    unsafe {
-        sys::esp_restart();
-    }
-}
-
-fn next_timer() -> u8 {
-    REPORT_TIMER.fetch_add(1, Ordering::Relaxed)
 }
 
 unsafe extern "C" fn bt_gap_cb(
@@ -217,7 +125,6 @@ unsafe extern "C" fn bt_gap_cb(
         sys::esp_bt_gap_cb_event_t_ESP_BT_GAP_AUTH_CMPL_EVT => {
             if (*param).auth_cmpl.stat == sys::esp_bt_status_t_ESP_BT_STATUS_SUCCESS {
                 let mut bda = (*param).auth_cmpl.bda;
-                nvs_write_6(NVS_KEY_PEER, &bda);
                 let _ = sys::esp_bt_hid_device_connect(bda.as_mut_ptr());
             }
         }
@@ -291,6 +198,10 @@ unsafe extern "C" fn hidd_cb(
         }
         sys::esp_hidd_cb_event_t_ESP_HIDD_REGISTER_APP_EVT => {
             if (*param).register_app.status == sys::esp_hidd_status_t_ESP_HIDD_SUCCESS {
+                if (*param).register_app.in_use {
+                    let _ = sys::esp_bt_hid_device_virtual_cable_unplug();
+                }
+                erase_all_bt_bonds();
                 let _ = sys::esp_bt_gap_set_device_name(c"Pro Controller".as_ptr());
                 let _ = sys::esp_bt_gap_set_cod(
                     make_pro_cod(),
@@ -300,17 +211,12 @@ unsafe extern "C" fn hidd_cb(
                     sys::esp_bt_connection_mode_t_ESP_BT_CONNECTABLE,
                     sys::esp_bt_discovery_mode_t_ESP_BT_GENERAL_DISCOVERABLE,
                 );
-                // Reconnect automatically if a previously paired Switch BDA is stored in NVS.
-                if let Some(mut peer) = nvs_read_6(NVS_KEY_PEER) {
-                    let _ = sys::esp_bt_hid_device_connect(peer.as_mut_ptr());
-                }
             }
         }
         sys::esp_hidd_cb_event_t_ESP_HIDD_OPEN_EVT => {
             let open = (*param).open;
             if open.conn_status == sys::esp_hidd_connection_state_t_ESP_HIDD_CONN_STATE_CONNECTED {
                 HOST_STOPPED.store(false, Ordering::Release);
-                nvs_write_6(NVS_KEY_PEER, &open.bd_addr);
                 BT_CONNECTED.store(true, Ordering::Release);
                 let _ = sys::esp_bt_gap_set_scan_mode(
                     sys::esp_bt_connection_mode_t_ESP_BT_NON_CONNECTABLE,
@@ -470,27 +376,15 @@ fn main() {
     sys::link_patches();
     nvs_init();
     uart_init();
-    boot_button_init();
     spawn_uart_task();
 
-    let base_mac = load_or_create_bt_mac();
+    let base_mac = generate_nintendo_mac();
     *BT_MAC.lock().unwrap() = base_mac;
     bt_init(base_mac);
 
     spawn_hid_task();
 
-    // Monitor BOOT (GPIO 0): hold for 3 seconds to clear Bluetooth bonds & rotate MAC.
-    let mut pressed_since: Option<Instant> = None;
     loop {
-        let low = unsafe { sys::gpio_get_level(BOOT_GPIO) == 0 };
-        if low {
-            let start = *pressed_since.get_or_insert_with(Instant::now);
-            if start.elapsed() >= Duration::from_secs(3) {
-                clear_bonds_and_restart();
-            }
-        } else {
-            pressed_since = None;
-        }
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_secs(60));
     }
 }

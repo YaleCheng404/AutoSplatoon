@@ -54,7 +54,7 @@ You need an original ESP32 board (WROOM, WROVER, or PICO, for Switch 1 and 2) or
 
 1. Connect the board over USB, refresh the serial port list, and select its port in the settings panel.
 2. Click **Flash firmware** on first use. AutoSplatoon detects ESP32 or ESP32-S3 automatically and writes the matching merged image to `0x0`, which overwrites the board's existing firmware.
-3. Click **Connect** to open the serial link. Paired boards reconnect on boot. For first-time pairing, open **Manual controls / Pairing** and hold **Pair (L + R)** while the Switch is on the **Change Grip/Order** screen until the app reports that the controller is active. Hold `BOOT` (`GPIO 0`) for 3 seconds to clear saved pairing.
+3. Click **Connect** to open the serial link, then open **Manual controls / Pairing**. Hold **Pair (L + R)** while the Switch is on the **Change Grip/Order** screen until the app reports that the controller is active. Boards do not store pairing records and always start fresh in pairing mode.
 4. Load an image or sample, check the 320 × 120 preview, and touch up fine details like eyes or small text if needed.
 5. In Splatoon's drawing screen, clear the canvas, choose the smallest brush, move the cursor to `(0, 0)`, disable Switch Auto-Sleep, and click **Start**. Each button press and release lasts 70 ms by default. You can pause, resume, or stop at any time, and press `−` automatically to save when finished.
 

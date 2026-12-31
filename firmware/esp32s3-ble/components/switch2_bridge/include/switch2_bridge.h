@@ -19,10 +19,8 @@ typedef struct {
 bool s2_pro_init(const char *device_name);
 void s2_pro_set_input(const s2_input_t *input);
 bool s2_pro_is_connected(void);
-bool s2_pro_is_paired(void);
 bool s2_pro_is_streaming(void);
 bool s2_pro_clear_bond(void);
-bool s2_pro_wake_console(void);
 
 #ifdef __cplusplus
 }

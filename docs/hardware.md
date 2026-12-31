@@ -19,11 +19,11 @@ Standard dev boards connect directly over a USB data cable. On ESP32-S3 boards w
 
 Follow the [first drawing steps](../README.md#first-drawing). The built-in flasher detects whether the connected board is an ESP32 or an ESP32-S3 and writes the matching merged image to `0x0` at 230400 baud. See [firmware/README.md](../firmware/README.md) for checksums, source crates, and protocol notes. You only need to reflash when the bundled firmware changes.
 
-## Pairing, auto-reconnect, and button controls
+## Pairing behavior
 
-Paired boards store bonding data in NVS flash and reconnect automatically on boot. For a first-time pairing, click **Connect**, open **Manual controls / Pairing**, and hold **Pair (L + R)** while the console is on **Change Grip/Order**.
+Boards do not store pairing records across boots or disconnects. Every time you power on a board or disconnect, it starts fresh in pairing mode. Click **Connect**, open **Manual controls / Pairing**, and hold **Pair (L + R)** while the console is on **Change Grip/Order**.
 
-Hold the onboard `BOOT` button (`GPIO 0`) for 3 seconds to clear saved pairing data. Classic ESP32 boards also rotate their Bluetooth MAC address inside the Nintendo OUI range and restart. On an ESP32-S3 that is already paired and disconnected, a short press of `BOOT` (under 1 second) sends a wake advertisement to Switch 2.
+Classic ESP32 clears residual bonds and picks a fresh random MAC address inside the Nintendo OUI range on each boot. ESP32-S3 starts with fresh discovery advertising on boot and clears its bond whenever the Switch 2 disconnects.
 
 ## Auto-reset and resync behavior
 
@@ -41,7 +41,7 @@ On an ESP32-S3 native USB Serial/JTAG port (`303A:1001`), toggling DTR and RTS r
 | Unsupported chip | Only original ESP32 and ESP32-S3 boards have bundled firmware. |
 | Connected, but Start is disabled | Complete pairing on the Switch. Start unlocks once HID reports arrive. |
 | Controller reports stop | After 5 seconds without HID reports, drawing stops. Click Disconnect, then Connect to resync or restart the board, then pair and recalibrate. |
-| Board pairs to wrong console | Hold BOOT (`GPIO 0`) for 3 seconds to erase NVS pairing data and pair again. |
+| Board pairs to wrong console | Click Disconnect, then Connect (or press RST) to start fresh in pairing mode. |
 | Auto-reset unavailable | The bridge adapter cannot toggle DTR/RTS. Press RST on the board manually if pairing fails. |
 | Drawing drifts | Stop and confirm the Switch cursor matches your start row and column. System stalls trigger an automatic pause; check the cursor before resuming. |
 | Cropped edges or empty areas | Only content inside the purple frame in Compose view is exported and drawn. Drag, scroll to zoom, or reset framing. |

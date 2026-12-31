@@ -28,6 +28,7 @@ extern "C" bool s2_pro_init(const char *device_name) {
   cfg.wake_console_on_boot_enabled = false;
   cfg.imu_motion_enabled = false;
   cfg.continuous_streaming_enabled = true;
+  cfg.start_fresh = true;
   cfg.log_level = espp::Logger::Verbosity::NONE;
 
   g_controller = std::make_unique<espp::Switch2Pro>(cfg);
@@ -81,10 +82,6 @@ extern "C" bool s2_pro_is_connected(void) {
   return g_controller && g_controller->is_connected();
 }
 
-extern "C" bool s2_pro_is_paired(void) {
-  return g_controller && g_controller->is_paired();
-}
-
 extern "C" bool s2_pro_is_streaming(void) {
   return g_controller && g_controller->is_input_streaming();
 }
@@ -97,11 +94,4 @@ extern "C" bool s2_pro_clear_bond(void) {
     g_controller->disconnect();
   }
   return g_controller->clear_bond();
-}
-
-extern "C" bool s2_pro_wake_console(void) {
-  if (!g_controller) {
-    return false;
-  }
-  return g_controller->wake_console();
 }

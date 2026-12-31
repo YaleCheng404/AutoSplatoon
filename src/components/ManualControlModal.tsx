@@ -86,7 +86,7 @@ export function ManualControlModal() {
           <img
             src={`/art/${options.icon}.svg`}
             alt=""
-            className="h-6 w-6 object-contain"
+            className={`${options.iconOnly ? "h-12 w-12" : "h-7 w-7"} object-contain`}
             style={{
               filter: active
                 ? "brightness(0)"
@@ -96,7 +96,7 @@ export function ManualControlModal() {
             }}
           />
         )}
-        {!options?.iconOnly && <span className="text-[12.5px] font-black">{label}</span>}
+        {!options?.iconOnly && <span className="text-[13px] font-black">{label}</span>}
       </button>
     );
   };
@@ -108,7 +108,7 @@ export function ManualControlModal() {
       aria-modal="true"
       aria-label={t.manualTitle}
     >
-      <div className="ink-card ink-pop-in w-full max-w-[600px] overflow-hidden" style={{ boxShadow: "var(--shadow-panel)" }}>
+      <div className="ink-card ink-pop-in w-full max-w-[640px] overflow-hidden" style={{ boxShadow: "var(--shadow-panel)" }}>
         {/* Header banner */}
         <div
           className="relative flex items-center justify-between border-b-2 px-4 py-3"
@@ -148,14 +148,14 @@ export function ManualControlModal() {
 
           {/* Shoulders */}
           <div className="grid grid-cols-5 gap-2">
-            {renderBtn("ZL", "ZL", InputButtons.BTN_ZL, { className: "h-11" })}
-            {renderBtn("L", "L", InputButtons.BTN_L, { className: "h-11" })}
+            {renderBtn("ZL", "ZL", InputButtons.BTN_ZL, { className: "h-12" })}
+            {renderBtn("L", "L", InputButtons.BTN_L, { className: "h-12" })}
             {renderBtn("LR", t.btnPairLR, InputButtons.BTN_L | InputButtons.BTN_R, {
               primary: true,
-              className: "h-11",
+              className: "h-12",
             })}
-            {renderBtn("R", "R", InputButtons.BTN_R, { className: "h-11" })}
-            {renderBtn("ZR", "ZR", InputButtons.BTN_ZR, { className: "h-11" })}
+            {renderBtn("R", "R", InputButtons.BTN_R, { className: "h-12" })}
+            {renderBtn("ZR", "ZR", InputButtons.BTN_ZR, { className: "h-12" })}
           </div>
 
           {/* D-pad & ABXY */}
@@ -163,36 +163,36 @@ export function ManualControlModal() {
             {/* Left D-pad */}
             <div className="grid grid-cols-3 gap-2">
               <div />
-              {renderBtn("Up", t.btnUp, InputButtons.DPAD_U, { icon: "pad-up", className: "h-14 flex-col gap-0.5" })}
+              {renderBtn("Up", t.btnUp, InputButtons.DPAD_U, { icon: "pad-up", iconOnly: true, className: "h-16" })}
               <div />
-              {renderBtn("Left", t.btnLeft, InputButtons.DPAD_L, { icon: "pad-left", className: "h-14 flex-col gap-0.5" })}
-              {renderBtn("LClick", t.btnL3, InputButtons.BTN_LCLICK, { icon: "pad-l3", className: "h-14 flex-col gap-0.5" })}
-              {renderBtn("Right", t.btnRight, InputButtons.DPAD_R, { icon: "pad-right", className: "h-14 flex-col gap-0.5" })}
+              {renderBtn("Left", t.btnLeft, InputButtons.DPAD_L, { icon: "pad-left", iconOnly: true, className: "h-16" })}
+              {renderBtn("LClick", t.btnL3, InputButtons.BTN_LCLICK, { icon: "pad-l3", iconOnly: true, className: "h-16" })}
+              {renderBtn("Right", t.btnRight, InputButtons.DPAD_R, { icon: "pad-right", iconOnly: true, className: "h-16" })}
               <div />
-              {renderBtn("Down", t.btnDown, InputButtons.DPAD_D, { icon: "pad-down", className: "h-14 flex-col gap-0.5" })}
+              {renderBtn("Down", t.btnDown, InputButtons.DPAD_D, { icon: "pad-down", iconOnly: true, className: "h-16" })}
               <div />
             </div>
 
             {/* Right ABXY */}
             <div className="grid grid-cols-3 gap-2">
               <div />
-              {renderBtn("X", "X", InputButtons.BTN_X, { icon: "pad-x", iconOnly: true, className: "h-14" })}
+              {renderBtn("X", "X", InputButtons.BTN_X, { icon: "pad-x", iconOnly: true, className: "h-16" })}
               <div />
-              {renderBtn("Y", "Y", InputButtons.BTN_Y, { icon: "pad-y", iconOnly: true, className: "h-14" })}
+              {renderBtn("Y", "Y", InputButtons.BTN_Y, { icon: "pad-y", iconOnly: true, className: "h-16" })}
               <div />
-              {renderBtn("A", "A", InputButtons.BTN_A, { icon: "pad-a", iconOnly: true, className: "h-14" })}
+              {renderBtn("A", "A", InputButtons.BTN_A, { icon: "pad-a", iconOnly: true, className: "h-16" })}
               <div />
-              {renderBtn("B", "B", InputButtons.BTN_B, { icon: "pad-b", iconOnly: true, className: "h-14" })}
+              {renderBtn("B", "B", InputButtons.BTN_B, { icon: "pad-b", iconOnly: true, className: "h-16" })}
               <div />
             </div>
           </div>
 
           {/* System row */}
           <div className="grid grid-cols-4 gap-2">
-            {renderBtn("Minus", "−", InputButtons.BTN_MINUS, { className: "h-11 text-lg" })}
-            {renderBtn("Plus", "+", InputButtons.BTN_PLUS, { className: "h-11 text-lg" })}
-            {renderBtn("Capture", t.btnCapture, InputButtons.BTN_CAPTURE, { className: "h-11" })}
-            {renderBtn("Home", t.btnHome, InputButtons.BTN_HOME, { className: "h-11" })}
+            {renderBtn("Minus", "−", InputButtons.BTN_MINUS, { className: "h-12 text-xl" })}
+            {renderBtn("Plus", "+", InputButtons.BTN_PLUS, { className: "h-12 text-xl" })}
+            {renderBtn("Capture", t.btnCapture, InputButtons.BTN_CAPTURE, { className: "h-12" })}
+            {renderBtn("Home", t.btnHome, InputButtons.BTN_HOME, { className: "h-12" })}
           </div>
         </div>
       </div>

@@ -15,11 +15,9 @@ Both firmwares share `crates/autosplatoon-protocol`, which stays wire-compatible
 
 Classic ESP32 listens on `UART0`. ESP32-S3 listens on both `UART0` and native `USB Serial/JTAG` and replies on whichever port received the latest input or handshake.
 
-## Pairing and BOOT button
+## Pairing behavior
 
-Both boards persist pairing data in NVS flash and reconnect automatically on boot.
-
-Hold `BOOT` (`GPIO 0`) for 3 seconds to erase pairing data. Classic ESP32 boards also rotate their Bluetooth MAC address inside the Nintendo OUI range (`D4:F0:57:XX:XX:XX`) and restart. On ESP32-S3, a short press of `BOOT` (under 1 second) while bonded and disconnected sends a wake advertisement to Switch 2.
+Neither firmware remembers previously paired consoles. On every boot or disconnect, classic ESP32 clears any residual bond records, generates a fresh random Nintendo OUI address (`D4:F0:57:XX:XX:XX`), and enters discoverable pairing mode. ESP32-S3 boots with `start_fresh = true` and clears bonding data on disconnect (and on reset-free serial resync when disconnected) so it immediately returns to discovery advertising for manual `L + R` pairing.
 
 ## License
 
