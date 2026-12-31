@@ -1,6 +1,6 @@
 # 内置示例与界面截图
 
-在空白启动页点击示例卡，或展开「导入图片」旁边的下拉菜单切换示例。三组示例均支持离线编辑、修图和导出 PNG。
+在启动页直接点选示例卡，或展开「导入图片」旁的下拉菜单切换示例。三组示例都可以离线编辑、修图和导出 PNG。
 
 | 示例 | 彩色源图 | 线稿对照 | 五种风格对照 | 320 × 120 原始输出 |
 | --- | --- | --- | --- | --- |
@@ -32,6 +32,6 @@
 
 ## 素材署名
 
-界面和示例使用 Mzyy94 的 Slidoon 鱿鱼与墨迹素材、Openclipart 的 Ink Splash（`3070260` / `oksmith`）、Zacksly 的 Switch 图标和 Delapouite 的滚筒图标。逐文件来源、许可、改动和校验值见 [licenses/ARTWORK.json](../../licenses/ARTWORK.json) 与 [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md)。
+界面与示例图使用了 Mzyy94 的 Slidoon 鱿鱼和墨迹素材、Openclipart 的 Ink Splash（`3070260` / `oksmith`）、Zacksly 的 Switch 图标以及 Delapouite 的滚筒图标。逐文件来源、许可、改动和校验值见 [licenses/ARTWORK.json](../../licenses/ARTWORK.json) 和 [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md)。
 
 Splatoon 角色版权归 Nintendo 所有。

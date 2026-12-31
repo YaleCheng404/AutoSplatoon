@@ -1,6 +1,6 @@
 # Built-in samples and screenshots
 
-Pick a sample card on the empty start screen or open the dropdown beside **Import image** to switch samples. All three samples work offline for editing, pixel touch-ups, and PNG export.
+Pick a sample card on the start screen or use the dropdown next to **Import image** to switch samples. All three samples work offline for editing, pixel touch-ups, and PNG export.
 
 | Sample | Color source | Line art comparison | All five styles | Original 320 × 120 outputs |
 | --- | --- | --- | --- | --- |
@@ -28,10 +28,10 @@ Pick a sample card on the empty start screen or open the dropdown beside **Impor
 | Brightness / Contrast / Sharpen | 0 |
 | Invert | Off |
 
-SHA-256 digests for all raw sample and output PNGs live in [examples/examples.json](examples/examples.json).
+SHA-256 digests for all source and output PNGs are in [examples/examples.json](examples/examples.json).
 
 ## Artwork credits
 
-The interface and sample compositions use Mzyy94's Slidoon squid and splatter artwork, Openclipart's Ink Splash (`3070260` / `oksmith`), Zacksly's Switch icons, and Delapouite's paint roller. See [licenses/ARTWORK.json](../../licenses/ARTWORK.json) and [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md) for sources, licenses, modifications, and checksums.
+The UI and sample images use Mzyy94's Slidoon squid and splatter artwork, Openclipart's Ink Splash (`3070260` / `oksmith`), Zacksly's Switch icons, and Delapouite's paint roller. Sources, licenses, edits, and checksums are listed in [licenses/ARTWORK.json](../../licenses/ARTWORK.json) and [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md).
 
 Splatoon characters belong to Nintendo.

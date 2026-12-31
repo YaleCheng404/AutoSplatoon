@@ -10,8 +10,8 @@
 
 ## Workspace layout
 
-- `crates/autosplatoon-protocol/`: Shared `#![no_std]` UARTSwitchCon 1.2 wire protocol, CRC-8/SMBUS framing, reset-free resync session state machine, and Switch 1/2 controller payload codecs.
-- `crates/autosplatoon-core/`: Image processing (`image`, `imageproc`, `resvg`), snake-scan planner, `spin_sleep` action queue, serial controller (`serialport`), `espflash` dual-chip firmware flasher, and settings.
+- `crates/autosplatoon-protocol/`: Shared `#![no_std]` UARTSwitchCon 1.2 wire protocol, CRC-8/SMBUS framing, reset-free resync state machine, and Switch 1/2 controller payload codecs.
+- `crates/autosplatoon-core/`: Image processing (`image`, `imageproc`, `resvg`), snake-scan planner, `spin_sleep` action queue, serial controller (`serialport`), `espflash` dual-chip firmware flasher, and persistent settings.
 - `src-tauri/`: Tauri v2 desktop shell, IPC commands, events, capabilities, and app icons.
 - `src/`: React 19, TypeScript, and Tailwind CSS v4 frontend.
 - `public/`: Bundled `SourceHanSansCN-VF.ttf` font and SVG icons/sample artwork.
@@ -30,7 +30,7 @@ pnpm tauri build
 
 ## Platform notes
 
-- On Linux, add your user to the `dialout` group (or your distribution's equivalent) to access `/dev/ttyUSB*` and `/dev/ttyACM*`, then sign back in.
-- `pnpm tauri dev` builds the Rust backend and starts Vite on port `1420`.
-- `src-tauri/build.rs` and app startup both verify the length and SHA-256 checksum of both firmware images against `firmware/manifest.json`.
-- `.github/workflows/firmware.yml` cross-compiles both firmware images in official `espressif/idf-rust` containers using ESP-IDF `v5.5.7`.
+- On Linux, add your user to the `dialout` group (or your distribution's equivalent) for `/dev/ttyUSB*` and `/dev/ttyACM*` access, then sign back in.
+- `pnpm tauri dev` builds the Rust backend and runs Vite on port `1420`.
+- Both `src-tauri/build.rs` and app startup check the length and SHA-256 digest of both firmware images against `firmware/manifest.json`.
+- Desktop builds use the prebuilt binaries in `firmware/`. When firmware code changes, `.github/workflows/firmware.yml` cross-compiles both targets in official `espressif/idf-rust` containers with ESP-IDF `v5.5.7`.
