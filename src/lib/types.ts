@@ -5,6 +5,7 @@ export type Preset = "lineArt" | "inkXDog" | "threshold" | "atkinson" | "halfton
 export type HalftoneSize = "4" | "8";
 
 export interface AppSettings {
+  settingsVersion?: number;
   theme: ThemePreference;
   language: LanguagePreference;
   reduceMotion: boolean;

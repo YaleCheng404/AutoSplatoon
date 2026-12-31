@@ -151,7 +151,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
     language: "system",
     reduceMotion: false,
     guideSeen: true,
-    intervalMs: 70,
+    intervalMs: 40,
     saveWhenFinished: true,
   },
   samples: [],
@@ -175,7 +175,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
 
   startRow: 0,
   startCol: 0,
-  intervalMs: 70,
+  intervalMs: 40,
   saveWhenFinished: true,
 
   ports: [],

@@ -47,6 +47,8 @@ fn main() {
     let manifest_path = firmware_dir.join("manifest.json");
     println!("cargo:rerun-if-changed={}", manifest_path.display());
     println!("cargo:rerun-if-changed=../public/art/app.svg");
+    println!("cargo:rerun-if-changed=icons/icon.ico");
+    println!("cargo:rerun-if-changed=icons/128x128.png");
 
     let manifest_text = fs::read_to_string(&manifest_path).unwrap_or_else(|e| {
         panic!(

@@ -100,16 +100,11 @@ export function HeaderBar() {
 
       {/* Brand */}
       <div className="relative flex items-center gap-2.5">
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2"
-          style={{
-            backgroundColor: "var(--ink-lime)",
-            borderColor: "#14131d",
-            boxShadow: "2px 2px 0px var(--ink-purple)",
-          }}
-        >
-          <img src="/art/squid-yellow.svg" alt="" className="h-7 w-7 object-contain" />
-        </div>
+        <img
+          src="/art/app.svg"
+          alt=""
+          className="h-10 w-10 shrink-0 select-none object-contain"
+        />
         <div className="leading-tight">
           <div className="text-[16px] font-black tracking-tight">AutoSplatoon</div>
           <div className="text-[11px] font-medium" style={{ color: "var(--text-muted)" }}>

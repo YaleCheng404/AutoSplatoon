@@ -45,8 +45,8 @@ export function SampleGallery() {
   };
 
   return (
-    <div className="ink-pop-in relative flex h-full w-full flex-col items-center justify-center overflow-y-auto p-5 sm:p-8">
-      {/* Decorative ink splatter corners */}
+    <div className="relative h-full w-full overflow-hidden">
+      {/* Decorative ink splatter corners (clipped so they never create scrollbars) */}
       <img
         src="/art/ink-splash.svg"
         alt=""
@@ -60,7 +60,8 @@ export function SampleGallery() {
         className="pointer-events-none absolute -bottom-12 -left-10 h-52 w-52 select-none opacity-15"
       />
 
-      <div className="relative z-10 w-full max-w-3xl">
+      <div className="relative z-10 flex h-full w-full flex-col overflow-x-hidden overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
+        <div className="ink-pop-in mx-auto my-auto w-full max-w-3xl py-1">
         {/* Heading */}
         <div className="mb-5 text-center sm:text-left">
           <span
@@ -140,6 +141,7 @@ export function SampleGallery() {
               </button>
             );
           })}
+        </div>
         </div>
       </div>
     </div>
