@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api, decodeBitmapB64 } from "../lib/tauri";
+import { isTauriRuntime } from "../lib/window";
 import {
   CANVAS_WIDTH,
   type AppSettings,
@@ -18,6 +19,8 @@ import {
 
 export type ViewMode = "preview" | "composition" | "split";
 export type TouchupTool = "hand" | "pen" | "eraser";
+export type InspectorTab = "image" | "hardware";
+export type SplitOrientation = "vertical" | "horizontal";
 
 const DEFAULT_OPTIONS: ProcessOptions = {
   preset: "lineArt",
@@ -71,6 +74,7 @@ interface WorkbenchStore {
   undoStack: Array<Array<{ idx: number; prev: 0 | 255 | null; next: 0 | 255 | null }>>;
   redoStack: Array<Array<{ idx: number; prev: 0 | 255 | null; next: 0 | 255 | null }>>;
   viewMode: ViewMode;
+  splitOrientation: SplitOrientation;
   pixelGrid: boolean;
   touchupTool: TouchupTool;
 
@@ -91,6 +95,7 @@ interface WorkbenchStore {
 
   // UI chrome
   inspectorOpen: boolean;
+  inspectorTab: InspectorTab;
   manualModalOpen: boolean;
   flashModalOpen: boolean;
   guideModalOpen: boolean;
@@ -108,9 +113,13 @@ interface WorkbenchStore {
   showToast: (message: string, kind?: "info" | "success" | "error") => void;
   clearToast: () => void;
   setViewMode: (mode: ViewMode) => void;
+  setSplitOrientation: (dir: SplitOrientation) => void;
   setPixelGrid: (v: boolean) => void;
   setTouchupTool: (tool: TouchupTool) => void;
   setInspectorOpen: (open: boolean) => void;
+  setInspectorTab: (tab: InspectorTab) => void;
+  openHardwareInspector: () => void;
+  returnToGallery: () => void;
   setManualModalOpen: (open: boolean) => void;
   setFlashModalOpen: (open: boolean) => void;
   setGuideModalOpen: (open: boolean) => void;
@@ -170,6 +179,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   undoStack: [],
   redoStack: [],
   viewMode: "preview",
+  splitOrientation: "vertical",
   pixelGrid: false,
   touchupTool: "hand",
 
@@ -194,7 +204,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
   overrunMs: null,
   lastElapsedMs: 0,
 
-  inspectorOpen: true,
+  inspectorOpen: false,
+  inspectorTab: "image",
   manualModalOpen: false,
   flashModalOpen: false,
   guideModalOpen: false,
@@ -221,6 +232,35 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       guideModalOpen: !settings.guideSeen,
     });
     await get().refreshPorts();
+
+    if (import.meta.env.DEV && !isTauriRuntime()) {
+      const { getDevDemoParams } = await import("../lib/devPreview");
+      const params = getDevDemoParams();
+      if (params.demo && params.demo !== "gallery") {
+        await get().loadSample("squid-party");
+        if (params.demo === "split") {
+          set({ viewMode: "split", splitOrientation: "vertical" });
+        } else if (params.demo === "manual") {
+          set({ manualModalOpen: true });
+        } else if (params.demo === "flash") {
+          set({
+            flashModalOpen: true,
+            inspectorTab: "hardware",
+          });
+        } else if (params.demo === "guide") {
+          set({ guideModalOpen: true });
+        }
+      } else if (params.demo === "gallery") {
+        set({
+          loadedImage: null,
+          inspectorOpen: false,
+          guideModalOpen: false,
+        });
+      }
+      if (params.tab) {
+        set({ inspectorTab: params.tab, inspectorOpen: true });
+      }
+    }
   },
 
   async updateSettings(patch) {
@@ -245,9 +285,28 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
 
   clearToast: () => set({ toast: null }),
   setViewMode: (viewMode) => set({ viewMode }),
+  setSplitOrientation: (splitOrientation) => set({ splitOrientation }),
   setPixelGrid: (pixelGrid) => set({ pixelGrid }),
   setTouchupTool: (touchupTool) => set({ touchupTool }),
   setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
+  setInspectorTab: (inspectorTab) => set({ inspectorTab }),
+  openHardwareInspector: () => set({ inspectorOpen: true, inspectorTab: "hardware" }),
+  returnToGallery: () => {
+    const s = get();
+    if (s.drawingState === "running" || s.drawingState === "paused") return;
+    set({
+      loadedImage: null,
+      baseBitmap: null,
+      finalBitmap: null,
+      planSummary: null,
+      editMap: new Map(),
+      undoStack: [],
+      redoStack: [],
+      inspectorOpen: false,
+      viewMode: "preview",
+      touchupTool: "hand",
+    });
+  },
   setManualModalOpen: (manualModalOpen) => set({ manualModalOpen }),
   setFlashModalOpen: (flashModalOpen) => {
     if (flashModalOpen && get().flashing) return;
@@ -293,6 +352,8 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       viewMode: s.viewMode === "composition" ? "preview" : s.viewMode,
       drawingState: s.drawingState === "finished" ? "idle" : s.drawingState,
       drawingProgress: null,
+      inspectorOpen: window.innerWidth >= 1024 ? true : s.inspectorOpen,
+      inspectorTab: "image",
     }));
     get().scheduleProcess(true);
   },

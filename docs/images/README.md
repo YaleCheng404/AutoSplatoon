@@ -10,11 +10,11 @@ Pick a sample card on the start screen or use the dropdown next to **Import imag
 
 ## Interface screenshots
 
-[Sample gallery](examples/en/sample-gallery.png) · [Light workbench](examples/en/workbench-light.png) · [Dark workbench](examples/en/workbench-dark.png) · [Split view](examples/en/workbench-split.png) · [Manual controls](examples/en/manual-control.png) · [Flash firmware](examples/en/flash-dialog.png) · [Guide dialog](examples/en/guide-dialog.png)
+[Sample gallery](examples/en/sample-gallery.png) · [Light workbench](examples/en/workbench-light.png) · [Dark workbench](examples/en/workbench-dark.png) · [Stacked split view](examples/en/workbench-split.png) · [Manual controls](examples/en/manual-control.png) · [Flash firmware](examples/en/flash-dialog.png) · [Quick start](examples/en/guide-dialog.png)
 
 ![Dark workbench with the Squid Party 320 × 120 preview](examples/en/workbench-dark.png)
 
-![Quick guide dialog in English](examples/en/guide-dialog.png)
+![Quick start dialog in English](examples/en/guide-dialog.png)
 
 ## Default settings used for examples
 

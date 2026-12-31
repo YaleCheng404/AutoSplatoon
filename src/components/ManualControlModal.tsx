@@ -25,15 +25,23 @@ export function ManualControlModal() {
     const onVis = () => {
       if (document.hidden) releaseAll();
     };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        releaseAll();
+        setManualModalOpen(false);
+      }
+    };
     window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("keydown", onEsc);
     return () => {
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("keydown", onEsc);
       releaseAll();
       void api.sendManualAction(InputButtons.NO_INPUT);
     };
-  }, [manualModalOpen, releaseAll]);
+  }, [manualModalOpen, releaseAll, setManualModalOpen]);
 
   useEffect(() => {
     if (manualModalOpen && !serial.ready) {
@@ -52,11 +60,17 @@ export function ManualControlModal() {
     void api.sendManualAction(action);
   };
 
-  const renderBtn = (
+  const renderKey = (
     id: string,
     label: string,
     action: number,
-    options?: { icon?: string; primary?: boolean; className?: string; iconOnly?: boolean },
+    options?: {
+      icon?: string;
+      round?: boolean;
+      pair?: boolean;
+      className?: string;
+      iconOnly?: boolean;
+    },
   ) => {
     const active = pressedId === id;
     return (
@@ -69,61 +83,61 @@ export function ManualControlModal() {
         onLostPointerCapture={releaseAll}
         title={`${label} · ${t.holdHint}`}
         aria-label={label}
-        className={`ink-btn select-none touch-none ${options?.primary ? "ink-btn-primary" : ""} ${options?.className ?? ""}`}
-        style={
-          active
-            ? {
-                backgroundColor: "var(--ink-lime)",
-                color: "#14131d",
-                borderColor: "#14131d",
-                transform: "translate(1px, 1px)",
-                boxShadow: "0px 0px 0px transparent",
-              }
-            : undefined
-        }
+        className={`pad-key ${options?.round ? "rounded-full" : "rounded-xl"} ${
+          options?.pair ? "is-pair" : ""
+        } ${active ? "is-pressed" : ""} ${options?.className ?? ""}`}
       >
         {options?.icon && (
           <img
             src={`/art/${options.icon}.svg`}
             alt=""
-            className={`${options.iconOnly ? "h-12 w-12" : "h-7 w-7"} object-contain`}
+            className={`${options.iconOnly ? "h-10 w-10" : "h-6 w-6"} pointer-events-none object-contain`}
             style={{
               filter: active
-                ? "brightness(0)"
-                : options.primary
+                ? options.pair
                   ? "brightness(0) invert(1)"
-                  : "var(--pad-icon-filter, none)",
+                  : "brightness(0)"
+                : "var(--pad-icon-filter, none)",
             }}
           />
         )}
-        {!options?.iconOnly && <span className="text-[13px] font-black">{label}</span>}
+        {!options?.iconOnly && <span className="text-[12.5px] font-semibold">{label}</span>}
       </button>
     );
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+      style={{ backgroundColor: "var(--scrim)" }}
       role="dialog"
       aria-modal="true"
       aria-label={t.manualTitle}
+      onClick={() => {
+        releaseAll();
+        setManualModalOpen(false);
+      }}
     >
-      <div className="ink-card ink-pop-in w-full max-w-[640px] overflow-hidden" style={{ boxShadow: "var(--shadow-panel)" }}>
-        {/* Header banner */}
+      <div
+        className="ceramic-card modal-enter w-full max-w-[700px] overflow-hidden"
+        style={{ boxShadow: "var(--shadow-ceramic-lg)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
         <div
-          className="relative flex items-center justify-between border-b-2 px-4 py-3"
-          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-elevated)" }}
+          className="flex items-center justify-between border-b px-5 py-3.5"
+          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-subtle)" }}
         >
           <div className="flex items-center gap-3">
             <div
-              className="flex h-10 w-10 items-center justify-center rounded-xl border-2"
-              style={{ backgroundColor: "var(--ink-purple)", borderColor: "#14131d" }}
+              className="flex h-10 w-10 items-center justify-center rounded-2xl"
+              style={{ backgroundColor: "var(--lime)", color: "var(--lime-ink)" }}
             >
-              <img src="/art/pad-guide.svg" alt="" className="h-6 w-6 brightness-0 invert" />
+              <img src="/art/pad-guide.svg" alt="" className="h-5 w-5 brightness-0" />
             </div>
             <div>
-              <div className="text-[16px] font-black">{t.manualTitle}</div>
-              <div className="text-[11.5px] font-semibold" style={{ color: "var(--text-muted)" }}>
+              <div className="text-[15.5px] font-semibold">{t.manualTitle}</div>
+              <div className="text-[12px]" style={{ color: "var(--text-muted)" }}>
                 {t.manualSubtitle}
               </div>
             </div>
@@ -134,66 +148,146 @@ export function ManualControlModal() {
               releaseAll();
               setManualModalOpen(false);
             }}
-            className="ink-btn p-1.5"
+            className="ceramic-btn h-8 w-8 p-0"
             aria-label={t.flashClose}
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-4">
-          <p className="rounded-xl border-2 px-3 py-2 text-[12px] leading-relaxed" style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-input)", color: "var(--text-secondary)" }}>
+        <div className="space-y-4 p-5">
+          <p
+            className="m-0 rounded-xl border px-3.5 py-2.5 text-[12.5px] leading-relaxed"
+            style={{
+              borderColor: "var(--border)",
+              backgroundColor: "var(--bg-subtle)",
+              color: "var(--text-secondary)",
+            }}
+          >
             {t.manualHint}
           </p>
 
-          {/* Shoulders */}
-          <div className="grid grid-cols-5 gap-2">
-            {renderBtn("ZL", "ZL", InputButtons.BTN_ZL, { className: "h-12" })}
-            {renderBtn("L", "L", InputButtons.BTN_L, { className: "h-12" })}
-            {renderBtn("LR", t.btnPairLR, InputButtons.BTN_L | InputButtons.BTN_R, {
-              primary: true,
-              className: "h-12",
+          {/* Shoulder bumpers + Hero L+R Pair bar */}
+          <div className="grid grid-cols-5 items-center gap-2.5">
+            {renderKey("ZL", "ZL", InputButtons.BTN_ZL, { className: "h-11 font-mono-num" })}
+            {renderKey("L", "L", InputButtons.BTN_L, { className: "h-11 font-mono-num" })}
+            {renderKey("LR", t.btnPairLR, InputButtons.BTN_L | InputButtons.BTN_R, {
+              pair: true,
+              round: true,
+              className: "h-11",
             })}
-            {renderBtn("R", "R", InputButtons.BTN_R, { className: "h-12" })}
-            {renderBtn("ZR", "ZR", InputButtons.BTN_ZR, { className: "h-12" })}
+            {renderKey("R", "R", InputButtons.BTN_R, { className: "h-11 font-mono-num" })}
+            {renderKey("ZR", "ZR", InputButtons.BTN_ZR, { className: "h-11 font-mono-num" })}
           </div>
 
-          {/* D-pad & ABXY */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Left D-pad */}
-            <div className="grid grid-cols-3 gap-2">
+          {/* Tactile Simplified Switch Pro Controller Chassis */}
+          <div
+            className="grid grid-cols-1 items-center gap-5 rounded-[28px] px-6 py-6 sm:grid-cols-[1fr_144px_1fr]"
+            style={{
+              backgroundColor: "var(--pad-chassis)",
+              boxShadow: "var(--pad-chassis-shadow)",
+            }}
+          >
+            {/* Left Cross D-pad Cluster */}
+            <div className="mx-auto grid grid-cols-3 grid-rows-3 gap-1.5">
               <div />
-              {renderBtn("Up", t.btnUp, InputButtons.DPAD_U, { icon: "pad-up", iconOnly: true, className: "h-16" })}
+              {renderKey("Up", t.btnUp, InputButtons.DPAD_U, {
+                icon: "pad-up",
+                iconOnly: true,
+                className: "h-14 w-14",
+              })}
               <div />
-              {renderBtn("Left", t.btnLeft, InputButtons.DPAD_L, { icon: "pad-left", iconOnly: true, className: "h-16" })}
-              {renderBtn("LClick", t.btnL3, InputButtons.BTN_LCLICK, { icon: "pad-l3", iconOnly: true, className: "h-16" })}
-              {renderBtn("Right", t.btnRight, InputButtons.DPAD_R, { icon: "pad-right", iconOnly: true, className: "h-16" })}
+              {renderKey("Left", t.btnLeft, InputButtons.DPAD_L, {
+                icon: "pad-left",
+                iconOnly: true,
+                className: "h-14 w-14",
+              })}
+              {renderKey("LClick", t.btnL3, InputButtons.BTN_LCLICK, {
+                icon: "pad-l3",
+                iconOnly: true,
+                round: true,
+                className: "h-14 w-14",
+              })}
+              {renderKey("Right", t.btnRight, InputButtons.DPAD_R, {
+                icon: "pad-right",
+                iconOnly: true,
+                className: "h-14 w-14",
+              })}
               <div />
-              {renderBtn("Down", t.btnDown, InputButtons.DPAD_D, { icon: "pad-down", iconOnly: true, className: "h-16" })}
+              {renderKey("Down", t.btnDown, InputButtons.DPAD_D, {
+                icon: "pad-down",
+                iconOnly: true,
+                className: "h-14 w-14",
+              })}
               <div />
             </div>
 
-            {/* Right ABXY */}
-            <div className="grid grid-cols-3 gap-2">
+            {/* Center System Cluster */}
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex items-center gap-3">
+                {renderKey("Minus", "−", InputButtons.BTN_MINUS, {
+                  round: true,
+                  className: "h-10 w-10 text-lg",
+                })}
+                {renderKey("Plus", "+", InputButtons.BTN_PLUS, {
+                  round: true,
+                  className: "h-10 w-10 text-lg",
+                })}
+              </div>
+              <span
+                className="chamfer-badge px-2.5 py-0.5 font-mono-num text-[10px] font-semibold"
+                style={{ backgroundColor: "var(--bg-surface)", color: "var(--text-muted)" }}
+              >
+                PRO · HID
+              </span>
+              <div className="grid w-full grid-cols-2 gap-2">
+                {renderKey("Capture", t.btnCapture, InputButtons.BTN_CAPTURE, {
+                  className: "h-9 text-[11px]",
+                })}
+                {renderKey("Home", t.btnHome, InputButtons.BTN_HOME, {
+                  round: true,
+                  className: "h-9 text-[11px]",
+                })}
+              </div>
+            </div>
+
+            {/* Right Diamond ABXY Cluster */}
+            <div className="mx-auto grid grid-cols-3 grid-rows-3 gap-1.5">
               <div />
-              {renderBtn("X", "X", InputButtons.BTN_X, { icon: "pad-x", iconOnly: true, className: "h-16" })}
+              {renderKey("X", "X", InputButtons.BTN_X, {
+                icon: "pad-x",
+                iconOnly: true,
+                round: true,
+                className: "h-14 w-14",
+              })}
               <div />
-              {renderBtn("Y", "Y", InputButtons.BTN_Y, { icon: "pad-y", iconOnly: true, className: "h-16" })}
+              {renderKey("Y", "Y", InputButtons.BTN_Y, {
+                icon: "pad-y",
+                iconOnly: true,
+                round: true,
+                className: "h-14 w-14",
+              })}
               <div />
-              {renderBtn("A", "A", InputButtons.BTN_A, { icon: "pad-a", iconOnly: true, className: "h-16" })}
+              {renderKey("A", "A", InputButtons.BTN_A, {
+                icon: "pad-a",
+                iconOnly: true,
+                round: true,
+                className: "h-14 w-14",
+              })}
               <div />
-              {renderBtn("B", "B", InputButtons.BTN_B, { icon: "pad-b", iconOnly: true, className: "h-16" })}
+              {renderKey("B", "B", InputButtons.BTN_B, {
+                icon: "pad-b",
+                iconOnly: true,
+                round: true,
+                className: "h-14 w-14",
+              })}
               <div />
             </div>
           </div>
 
-          {/* System row */}
-          <div className="grid grid-cols-4 gap-2">
-            {renderBtn("Minus", "−", InputButtons.BTN_MINUS, { className: "h-12 text-xl" })}
-            {renderBtn("Plus", "+", InputButtons.BTN_PLUS, { className: "h-12 text-xl" })}
-            {renderBtn("Capture", t.btnCapture, InputButtons.BTN_CAPTURE, { className: "h-12" })}
-            {renderBtn("Home", t.btnHome, InputButtons.BTN_HOME, { className: "h-12" })}
-          </div>
+          <p className="m-0 text-center text-[11.5px]" style={{ color: "var(--text-muted)" }}>
+            {t.padResetHint}
+          </p>
         </div>
       </div>
     </div>

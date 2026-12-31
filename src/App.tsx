@@ -11,6 +11,7 @@ import { FlashFirmwareModal } from "./components/FlashFirmwareModal";
 import { QuickGuideModal } from "./components/QuickGuideModal";
 import { useWorkbenchStore } from "./store/useWorkbenchStore";
 import { api } from "./lib/tauri";
+import { isTauriRuntime } from "./lib/window";
 import { formatText, getDict, resolveLanguage } from "./i18n";
 
 export default function App() {
@@ -43,39 +44,41 @@ export default function App() {
     void api.onDrawingState(handleDrawingState).then((u) => unsubs.push(u));
     void api.onFlashProgress(handleFlashProgress).then((u) => unsubs.push(u));
 
-    void getCurrentWebview()
-      .onDragDropEvent(async (event) => {
-        if (event.payload.type === "enter" || event.payload.type === "over") {
-          setIsDraggingFile(true);
-        } else if (event.payload.type === "leave") {
-          setIsDraggingFile(false);
-        } else if (event.payload.type === "drop") {
-          setIsDraggingFile(false);
-          const path = event.payload.paths?.[0];
-          if (!path) return;
-          try {
-            const payload = await api.importImagePath(path);
-            applyLoadedImage(payload, false);
-          } catch (err) {
-            showToast(
-              formatText(
-                getDict(resolveLanguage(useWorkbenchStore.getState().settings.language))
-                  .importFailed,
-                { error: String(err) },
-              ),
-              "error",
-            );
+    if (isTauriRuntime()) {
+      void getCurrentWebview()
+        .onDragDropEvent(async (event) => {
+          if (event.payload.type === "enter" || event.payload.type === "over") {
+            setIsDraggingFile(true);
+          } else if (event.payload.type === "leave") {
+            setIsDraggingFile(false);
+          } else if (event.payload.type === "drop") {
+            setIsDraggingFile(false);
+            const path = event.payload.paths?.[0];
+            if (!path) return;
+            try {
+              const payload = await api.importImagePath(path);
+              applyLoadedImage(payload, false);
+            } catch (err) {
+              showToast(
+                formatText(
+                  getDict(resolveLanguage(useWorkbenchStore.getState().settings.language))
+                    .importFailed,
+                  { error: String(err) },
+                ),
+                "error",
+              );
+            }
           }
-        }
-      })
-      .then((u) => unsubs.push(u));
+        })
+        .then((u) => unsubs.push(u));
+    }
 
     return () => {
       unsubs.forEach((u) => u());
     };
   }, [init, handleSerialEvent, handleDrawingProgress, handleDrawingState, handleFlashProgress, applyLoadedImage, showToast]);
 
-  // Apply theme & reduce motion attributes to document root
+  // Apply theme, theme-color meta, reduce-motion, and document lang
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () => {
@@ -87,61 +90,103 @@ export default function App() {
         settings.reduceMotion ? "true" : "false",
       );
       document.documentElement.lang = lang;
+      const meta = document.querySelector('meta[name="theme-color"]:not([media])');
+      if (meta) {
+        meta.setAttribute("content", resolved === "dark" ? "#111318" : "#f5f6f3");
+      }
     };
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [settings.theme, settings.reduceMotion, lang]);
 
-  // Global keyboard shortcuts for pixel undo/redo (Ctrl/Cmd+Z, Ctrl/Cmd+Y)
+  // Global keyboard shortcuts (instant, zero animation per motion-craft.md)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
         return;
       }
+      const state = useWorkbenchStore.getState();
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        if (e.shiftKey) useWorkbenchStore.getState().redoEdit();
-        else useWorkbenchStore.getState().undoEdit();
-      } else if (mod && e.key.toLowerCase() === "y") {
+        if (e.shiftKey) state.redoEdit();
+        else state.undoEdit();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
-        useWorkbenchStore.getState().redoEdit();
+        state.redoEdit();
+        return;
+      }
+
+      if (
+        !state.loadedImage ||
+        state.manualModalOpen ||
+        state.flashModalOpen ||
+        state.guideModalOpen ||
+        state.drawingState === "running" ||
+        state.drawingState === "paused" ||
+        mod ||
+        e.altKey
+      ) {
+        return;
+      }
+
+      const k = e.key.toLowerCase();
+      if (k === "h" || k === "v") {
+        state.setTouchupTool("hand");
+      } else if (k === "b") {
+        state.setTouchupTool("pen");
+      } else if (k === "e") {
+        state.setTouchupTool("eraser");
+      } else if (k === "g") {
+        state.setPixelGrid(!state.pixelGrid);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Collapse inspector automatically when starting on narrow screens
-  useEffect(() => {
-    if (window.innerWidth < 1024) {
-      setInspectorOpen(false);
-    }
-  }, [setInspectorOpen]);
-
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden" style={{ backgroundColor: "var(--bg-app)", color: "var(--text-primary)" }}>
+    <div
+      className="flex h-dvh w-full flex-col overflow-hidden"
+      style={{
+        backgroundColor: "var(--bg-app)",
+        color: "var(--text-primary)",
+        border: "1px solid var(--border)",
+      }}
+    >
       <HeaderBar />
 
-      {/* Responsive main workspace */}
+      {/* Main Workspace */}
       <main className="relative flex min-h-0 flex-1 overflow-hidden">
-        <div className="ink-stage-bg min-w-0 flex-1 overflow-hidden">
+        <div className="ceramic-stage-bg min-h-0 min-w-0 flex-1 overflow-hidden">
           {loadedImage ? <CanvasWorkbench /> : <SampleGallery />}
         </div>
 
-        {/* Desktop collapsible sidebar */}
+        {/* Desktop docked dual-tab inspector */}
         {inspectorOpen && (
-          <div className="hidden h-full w-[332px] shrink-0 lg:block">
+          <div className="hidden h-full min-h-0 w-[324px] shrink-0 lg:block">
             <InspectorPanel />
           </div>
         )}
 
         {/* Narrow-viewport slide-over drawer */}
         {inspectorOpen && (
-          <div className="fixed inset-0 z-40 flex justify-end bg-black/50 backdrop-blur-[2px] lg:hidden" onClick={() => setInspectorOpen(false)}>
-            <div className="h-full w-[min(340px,92vw)]" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="fixed inset-0 z-40 flex justify-end backdrop-blur-[2px] lg:hidden"
+            style={{ backgroundColor: "var(--scrim)" }}
+            onClick={() => setInspectorOpen(false)}
+          >
+            <div className="h-full w-[min(336px,92vw)]" onClick={(e) => e.stopPropagation()}>
               <InspectorPanel />
             </div>
           </div>
@@ -153,21 +198,29 @@ export default function App() {
       {/* Toast notification */}
       {toast && (
         <div
-          className="ink-card ink-pop-in fixed bottom-24 right-4 z-50 max-w-sm px-3.5 py-2 text-[12.5px] font-bold"
+          className="ceramic-card modal-enter fixed bottom-16 right-4 z-50 max-w-sm px-4 py-2.5 text-[12.5px] font-medium"
+          role="status"
+          aria-live="polite"
           style={{
             backgroundColor:
               toast.kind === "error"
-                ? "var(--ink-magenta)"
+                ? "var(--magenta)"
                 : toast.kind === "success"
-                  ? "var(--ink-lime)"
+                  ? "var(--lime)"
                   : "var(--bg-surface)",
             color:
               toast.kind === "error"
                 ? "#ffffff"
                 : toast.kind === "success"
-                  ? "#14131d"
+                  ? "var(--lime-ink)"
                   : "var(--text-primary)",
-            borderColor: "#14131d",
+            borderColor:
+              toast.kind === "error"
+                ? "var(--magenta)"
+                : toast.kind === "success"
+                  ? "var(--lime-line)"
+                  : "var(--border-strong)",
+            boxShadow: "var(--shadow-ceramic-lg)",
           }}
         >
           {toast.message}
@@ -180,26 +233,29 @@ export default function App() {
 
       {/* Global file drag-and-drop overlay */}
       {isDraggingFile && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-6 backdrop-blur-sm">
+        <div
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-6 backdrop-blur-sm"
+          style={{ backgroundColor: "var(--scrim)" }}
+        >
           <div
-            className="ink-card flex flex-col items-center gap-3 border-dashed px-10 py-8"
+            className="ceramic-card modal-enter turf-drop-band flex flex-col items-center gap-3.5 border-dashed px-12 py-9"
             style={{
-              borderColor: "var(--ink-lime)",
+              borderColor: "var(--lime-line)",
               backgroundColor: "var(--bg-surface)",
-              boxShadow: "var(--shadow-sticker-purple)",
+              boxShadow: "var(--shadow-ceramic-lg)",
             }}
           >
             <div
-              className="flex h-14 w-14 items-center justify-center rounded-2xl border-2"
+              className="flex h-14 w-14 items-center justify-center rounded-2xl"
               style={{
-                backgroundColor: "var(--ink-lime)",
-                borderColor: "#14131d",
-                color: "#14131d",
+                backgroundColor: "var(--lime)",
+                color: "var(--lime-ink)",
+                boxShadow: "var(--shadow-lime)",
               }}
             >
-              <UploadCloud className="h-8 w-8" />
+              <UploadCloud className="h-7 w-7" />
             </div>
-            <div className="text-xl font-black">{t.dropActiveTitle}</div>
+            <div className="text-[19px] font-semibold">{t.dropActiveTitle}</div>
           </div>
         </div>
       )}

@@ -26,6 +26,7 @@ export function TaskStrip() {
     pauseDrawing,
     resumeDrawing,
     stopDrawing,
+    openHardwareInspector,
   } = useWorkbenchStore();
 
   const lang = resolveLanguage(settings.language);
@@ -35,14 +36,19 @@ export function TaskStrip() {
   const isPaused = drawingState === "paused" || drawingState === "overrun";
   const isActive = isRunning || isPaused;
 
-  const lampColor = serial.error
-    ? "var(--ink-magenta)"
+  // Hide idle strip on Welcome Stage when nothing is loaded or connected
+  if (!loadedImage && !serial.ready && !serial.connecting && drawingState === "idle") {
+    return null;
+  }
+
+  const lampColor = serial.error || drawingState === "overrun"
+    ? "var(--magenta)"
     : serial.connecting
-      ? "var(--ink-amber)"
+      ? "var(--status-warn)"
       : serial.hidActive
-        ? "var(--ink-cyan)"
+        ? "var(--status-ok)"
         : serial.ready
-          ? "var(--ink-purple)"
+          ? "var(--status-warn)"
           : "var(--text-muted)";
 
   const serialMessage = () => {
@@ -88,7 +94,6 @@ export function TaskStrip() {
   const taskStateText = () => {
     if (isRunning && drawingProgress) {
       return formatText(t.stateDrawing, {
-        percent: drawingProgress.percent,
         row: drawingProgress.row,
         col: drawingProgress.column,
       });
@@ -117,155 +122,152 @@ export function TaskStrip() {
 
   return (
     <footer
-      className="relative z-20 shrink-0 px-3 py-2 sm:px-4"
+      className="relative z-20 flex min-h-[54px] shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 sm:px-4"
       style={{
         backgroundColor: "var(--bg-surface)",
-        borderTop: "2px solid var(--border)",
+        borderTop: "1px solid var(--border)",
       }}
     >
-      {/* Top metrics row */}
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <img
-            src="/art/paint-roller.svg"
-            alt=""
-            className="h-5 w-5"
-            style={{ filter: "var(--roller-icon-filter, none)" }}
-          />
-          <span className="text-[12.5px] font-black">{t.taskTitle}</span>
-          {drawingState === "finished" && (
-            <img
-              src="/art/squid-purple.svg"
-              alt=""
-              className="ink-pop-in h-5 w-5"
-            />
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 text-[11.5px]">
-          <div className="flex items-baseline gap-1.5">
-            <span style={{ color: "var(--text-muted)" }}>{t.blackPixels}</span>
+      {/* Left: Progress Hero + Status */}
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {isActive || drawingState === "finished" ? (
+          <span
+            className="font-mono-num shrink-0 text-[20px] font-bold leading-none"
+            style={{ color: drawingState === "overrun" ? "var(--magenta)" : "var(--text-primary)" }}
+          >
+            {progressPct}%
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={openHardwareInspector}
+            title={t.openHardwareHint}
+            className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors hover:bg-[var(--bg-hover)]"
+            style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
+          >
             <span
-              className="tabular-nums font-black"
-              title={
-                planSummary?.skippedPixels
-                  ? formatText(t.skippedTip, { count: planSummary.skippedPixels })
-                  : undefined
-              }
-            >
-              {planSummary
-                ? planSummary.skippedPixels > 0
-                  ? formatText(t.pixelsSkipped, {
-                      total: planSummary.blackPixels,
-                      skipped: planSummary.skippedPixels,
-                    })
-                  : planSummary.blackPixels
-                : "—"}
-            </span>
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span style={{ color: "var(--text-muted)" }}>{t.estimatedTime}</span>
-            <span className="tabular-nums font-black">
-              {planSummary ? formatDuration(planSummary.durationMs) : "—"}
-            </span>
-          </div>
-          <div className="hidden items-baseline gap-1.5 sm:flex">
-            <span style={{ color: "var(--text-muted)" }}>{t.actionCount}</span>
-            <span className="tabular-nums font-black">
-              {planSummary ? planSummary.frameCount : "—"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Vibrant ink progress bar */}
-      <div
-        className="mb-2 h-2 w-full overflow-hidden rounded-full border"
-        style={{ backgroundColor: "var(--bg-input)", borderColor: "var(--border)" }}
-        role="progressbar"
-        aria-valuenow={progressPct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div
-          className="h-full transition-[width] duration-150"
-          style={{
-            width: `${progressPct}%`,
-            background:
-              drawingState === "finished"
-                ? "var(--ink-lime)"
-                : "linear-gradient(90deg, var(--ink-purple), var(--ink-magenta), var(--ink-cyan))",
-          }}
-        />
-      </div>
-
-      {/* Controls & live status */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px]">
-          <div className="flex items-center gap-1.5 font-bold" style={{ color: "var(--text-secondary)" }}>
-            <span
-              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-[#14131d]"
+              className={`h-2 w-2 rounded-full ${serial.connecting ? "led-breath" : ""}`}
               style={{ backgroundColor: lampColor }}
             />
-            <span className="truncate">{serialMessage()}</span>
+            <span className="max-w-[180px] truncate">{serialMessage()}</span>
+          </button>
+        )}
+
+        <div className="flex min-w-[110px] max-w-[260px] flex-1 flex-col gap-1">
+          <div
+            className="h-1.5 w-full overflow-hidden rounded-full"
+            style={{ backgroundColor: "var(--bg-well)", border: "1px solid var(--border)" }}
+            role="progressbar"
+            aria-valuenow={progressPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={t.taskTitle}
+          >
+            <div
+              className="h-full origin-left rounded-full transition-transform duration-150"
+              style={{
+                width: "100%",
+                transform: `scaleX(${Math.max(0, Math.min(100, progressPct)) / 100})`,
+                backgroundColor:
+                  drawingState === "overrun" || serial.error
+                    ? "var(--magenta)"
+                    : "var(--lime)",
+              }}
+            />
           </div>
-          <span className="hidden sm:inline" style={{ color: "var(--border-strong)" }}>
-            ·
-          </span>
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span
+              className="truncate font-medium"
+              style={{
+                color:
+                  drawingState === "overrun"
+                    ? "var(--magenta-ink)"
+                    : drawingState === "finished"
+                      ? "var(--status-ok)"
+                      : "var(--text-muted)",
+              }}
+            >
+              {taskStateText()}
+            </span>
+            {(isActive || lastElapsedMs > 0) && (
+              <span className="font-mono-num shrink-0" style={{ color: "var(--text-muted)" }}>
+                {formatText(t.elapsed, { time: formatDuration(lastElapsedMs) })}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Center: Compact Tabular Metrics */}
+      <div className="hidden items-center gap-4 text-[11.5px] md:flex">
+        <div className="flex items-baseline gap-1.5">
+          <span style={{ color: "var(--text-muted)" }}>{t.blackPixels}</span>
           <span
-            className="truncate font-semibold"
-            style={{
-              color:
-                drawingState === "overrun"
-                  ? "var(--ink-magenta)"
-                  : drawingState === "finished"
-                    ? "var(--ink-cyan)"
-                    : "var(--text-muted)",
-            }}
+            className="font-mono-num font-semibold"
+            title={
+              planSummary?.skippedPixels
+                ? formatText(t.skippedTip, { count: planSummary.skippedPixels })
+                : undefined
+            }
           >
-            {taskStateText()}
+            {planSummary
+              ? planSummary.skippedPixels > 0
+                ? formatText(t.pixelsSkipped, {
+                    total: planSummary.blackPixels.toLocaleString(),
+                    skipped: planSummary.skippedPixels.toLocaleString(),
+                  })
+                : planSummary.blackPixels.toLocaleString()
+              : "—"}
           </span>
         </div>
-
-        <div className="flex items-center gap-2">
-          <span
-            className="tabular-nums hidden text-[11.5px] font-bold sm:inline"
-            style={{ color: "var(--text-muted)" }}
-          >
-            {formatText(t.elapsed, { time: formatDuration(lastElapsedMs) })}
+        <div className="flex items-baseline gap-1.5">
+          <span style={{ color: "var(--text-muted)" }}>{t.estimatedTime}</span>
+          <span className="font-mono-num font-semibold">
+            {planSummary ? formatDuration(planSummary.durationMs) : "—"}
           </span>
-
-          <button
-            type="button"
-            disabled={!canStart}
-            onClick={() => void startDrawing()}
-            title={serial.ready && !serial.hidActive ? t.pairFirstTip : undefined}
-            className="ink-btn ink-btn-lime px-3.5 py-1.5 text-[12.5px]"
-          >
-            <Play className="h-3.5 w-3.5 fill-current" />
-            <span>{t.startDrawing}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!isActive}
-            onClick={() => (isPaused ? void resumeDrawing() : void pauseDrawing())}
-            className="ink-btn px-2.5 py-1.5 text-[12px]"
-          >
-            {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-            <span>{isPaused ? t.resume : t.pause}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!isActive}
-            onClick={() => void stopDrawing()}
-            className="ink-btn ink-btn-danger px-2.5 py-1.5 text-[12px]"
-          >
-            <Square className="h-3 w-3 fill-current" />
-            <span>{t.stop}</span>
-          </button>
         </div>
+        <div className="hidden items-baseline gap-1.5 xl:flex">
+          <span style={{ color: "var(--text-muted)" }}>{t.actionCount}</span>
+          <span className="font-mono-num font-semibold">
+            {planSummary ? planSummary.frameCount.toLocaleString() : "—"}
+          </span>
+        </div>
+      </div>
+
+      {/* Right: Execution Controls */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          disabled={!canStart}
+          onClick={() => void startDrawing()}
+          title={serial.ready && !serial.hidActive ? t.pairFirstTip : undefined}
+          className="ceramic-btn ceramic-btn-lime px-3.5 py-1.5 text-[12.5px]"
+        >
+          <Play className="h-3.5 w-3.5 fill-current" />
+          <span>{t.startDrawing}</span>
+        </button>
+
+        {isActive && (
+          <>
+            <button
+              type="button"
+              onClick={() => (isPaused ? void resumeDrawing() : void pauseDrawing())}
+              className="ceramic-btn px-3 py-1.5 text-[12px]"
+            >
+              {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              <span>{isPaused ? t.resume : t.pause}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void stopDrawing()}
+              className="ceramic-btn ceramic-btn-magenta px-3 py-1.5 text-[12px]"
+            >
+              <Square className="h-3 w-3 fill-current" />
+              <span>{t.stop}</span>
+            </button>
+          </>
+        )}
       </div>
     </footer>
   );

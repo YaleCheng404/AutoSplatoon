@@ -10,11 +10,11 @@
 
 ## 界面截图
 
-[示例图库](examples/zh-CN/sample-gallery.png) · [浅色工作台](examples/zh-CN/workbench-light.png) · [深色工作台](examples/zh-CN/workbench-dark.png) · [分屏对比](examples/zh-CN/workbench-split.png) · [手动控制](examples/zh-CN/manual-control.png) · [烧录固件](examples/zh-CN/flash-dialog.png) · [使用说明](examples/zh-CN/guide-dialog.png)
+[示例图库](examples/zh-CN/sample-gallery.png) · [浅色工作台](examples/zh-CN/workbench-light.png) · [深色工作台](examples/zh-CN/workbench-dark.png) · [上下分屏对比](examples/zh-CN/workbench-split.png) · [手动控制](examples/zh-CN/manual-control.png) · [烧录固件](examples/zh-CN/flash-dialog.png) · [使用步骤](examples/zh-CN/guide-dialog.png)
 
 ![深色主题工作台，显示鱿鱼集合 320 × 120 预览](examples/zh-CN/workbench-dark.png)
 
-![中文使用说明弹窗](examples/zh-CN/guide-dialog.png)
+![中文使用步骤弹窗](examples/zh-CN/guide-dialog.png)
 
 ## 示例采用的默认参数
 

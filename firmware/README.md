@@ -20,7 +20,7 @@ Original ESP32 listens on `UART0`. ESP32-S3 listens on both `UART0` and native `
 Neither firmware remembers previously paired consoles:
 
 - **Original ESP32**: on boot, clears residual bond records, generates a fresh random Nintendo OUI address (`D4:F0:57:XX:XX:XX`), and waits in discoverable mode for `L + R` pairing on **Change Grip/Order**.
-- **ESP32-S3**: boots with `start_fresh = true` and clears bonding data on disconnect (and on reset-free serial resync while disconnected). It advertises directly over BLE so Switch 2 pairs automatically on **Change Grip/Order** without holding `L + R`.
+- **ESP32-S3**: boots with `start_fresh = true` and clears bonding data on disconnect (and on reset-free serial resync while disconnected). It advertises fresh over BLE for manual `L + R` pairing on **Change Grip/Order**.
 
 ## License
 

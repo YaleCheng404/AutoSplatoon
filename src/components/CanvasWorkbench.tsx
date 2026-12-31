@@ -9,6 +9,7 @@ import {
   Pencil,
   Redo2,
   RotateCcw,
+  Rows2,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -16,15 +17,21 @@ import { useWorkbenchStore, type TouchupTool, type ViewMode } from "../store/use
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "../lib/types";
 import { formatText, getDict, resolveLanguage } from "../i18n";
 
+const ZOOM_PRESETS = ["fit", 1, 2, 3, 4, 6, 8] as const;
+type ZoomPreset = (typeof ZOOM_PRESETS)[number];
+
 export function CanvasWorkbench() {
   const {
     settings,
     loadedImage,
     transform,
+    options,
     finalBitmap,
+    planSummary,
     processing,
     processError,
     viewMode,
+    splitOrientation,
     pixelGrid,
     touchupTool,
     editMap,
@@ -33,6 +40,7 @@ export function CanvasWorkbench() {
     drawingState,
     drawingProgress,
     setViewMode,
+    setSplitOrientation,
     setPixelGrid,
     setTouchupTool,
     setTransform,
@@ -46,14 +54,51 @@ export function CanvasWorkbench() {
   const lang = resolveLanguage(settings.language);
   const t = getDict(lang);
   const isDrawing = drawingState === "running" || drawingState === "paused";
-  const [zoomPreset, setZoomPreset] = useState<"fit" | 1 | 2 | 3 | 4>("fit");
+  const [zoomPreset, setZoomPreset] = useState<ZoomPreset>("fit");
+  const [hoverPx, setHoverPx] = useState<{ x: number; y: number; value: number } | null>(null);
+  const [spaceDown, setSpaceDown] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previewScrollRef = useRef<HTMLDivElement>(null);
+  const strokeRef = useRef<Map<number, { idx: number; prev: 0 | 255 | null; next: 0 | 255 | null }> | null>(null);
+  const strokeToolRef = useRef<TouchupTool>("pen");
+  const lastPixelRef = useRef<{ x: number; y: number } | null>(null);
+  const panRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
+
+  // Track temporary Spacebar pan mode
+  useEffect(() => {
+    const isTypingTarget = (el: EventTarget | null) => {
+      const node = el as HTMLElement | null;
+      return Boolean(
+        node &&
+          (node.tagName === "INPUT" ||
+            node.tagName === "TEXTAREA" ||
+            node.tagName === "SELECT" ||
+            node.isContentEditable),
+      );
+    };
+    const onDown = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !e.repeat && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        setSpaceDown(true);
+      }
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") setSpaceDown(false);
+    };
+    const onBlur = () => setSpaceDown(false);
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
 
   // Render final 320x120 bitmap onto canvas
-  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
-  const previewWrapRef = useRef<HTMLDivElement>(null);
-  const strokeRef = useRef<Map<number, { idx: number; prev: 0 | 255 | null; next: 0 | 255 | null }> | null>(null);
-  const lastPixelRef = useRef<{ x: number; y: number } | null>(null);
-
   useEffect(() => {
     const canvas = previewCanvasRef.current;
     if (!canvas || !finalBitmap) return;
@@ -70,9 +115,8 @@ export function CanvasWorkbench() {
       data[o + 3] = 255;
     }
     ctx.putImageData(imgData, 0, 0);
-  }, [finalBitmap, viewMode]);
+  }, [finalBitmap, viewMode, splitOrientation]);
 
-  // Paint single pixel directly onto canvas preview during drag for instant 0-latency feedback
   const paintPixel = useCallback(
     (x: number, y: number, tool: TouchupTool) => {
       if (x < 0 || x >= CANVAS_WIDTH || y < 0 || y >= CANVAS_HEIGHT) return;
@@ -100,11 +144,12 @@ export function CanvasWorkbench() {
           ctx.fillRect(x, y, 1, 1);
         }
       }
+      setHoverPx({ x, y, value });
     },
     [editMap, finalBitmap],
   );
 
-  // Bresenham line so fast drags never leave gaps
+  // Bresenham continuous stroke
   const paintLine = useCallback(
     (x0: number, y0: number, x1: number, y1: number, tool: TouchupTool) => {
       let cx = x0;
@@ -141,24 +186,64 @@ export function CanvasWorkbench() {
     };
   };
 
+  const activeModeTool: TouchupTool = spaceDown ? "hand" : touchupTool;
+
   const handlePreviewDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (isDrawing || touchupTool === "hand" || !finalBitmap) return;
+    if (!finalBitmap) return;
+    const isRightErase = e.button === 2 && !isDrawing;
+    const isMiddlePan = e.button === 1;
+
+    if (isMiddlePan || (!isRightErase && (activeModeTool === "hand" || isDrawing))) {
+      const scroller = previewScrollRef.current;
+      if (!scroller) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setIsPanning(true);
+      panRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        scrollLeft: scroller.scrollLeft,
+        scrollTop: scroller.scrollTop,
+      };
+      return;
+    }
+
+    if (isDrawing) return;
+    const tool: TouchupTool = isRightErase ? "eraser" : activeModeTool;
+    if (tool === "hand") return;
+
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    strokeToolRef.current = tool;
     strokeRef.current = new Map();
     const pt = clientToPixel(e);
     lastPixelRef.current = pt;
-    paintPixel(pt.x, pt.y, touchupTool);
+    paintPixel(pt.x, pt.y, tool);
   };
 
   const handlePreviewMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!strokeRef.current || isDrawing || touchupTool === "hand") return;
+    if (panRef.current && previewScrollRef.current) {
+      previewScrollRef.current.scrollLeft = panRef.current.scrollLeft - (e.clientX - panRef.current.startX);
+      previewScrollRef.current.scrollTop = panRef.current.scrollTop - (e.clientY - panRef.current.startY);
+      return;
+    }
+
     const pt = clientToPixel(e);
+    if (finalBitmap && !strokeRef.current) {
+      setHoverPx({ x: pt.x, y: pt.y, value: finalBitmap[pt.y * CANVAS_WIDTH + pt.x] });
+    }
+
+    if (!strokeRef.current || isDrawing) return;
     const prev = lastPixelRef.current ?? pt;
-    paintLine(prev.x, prev.y, pt.x, pt.y, touchupTool);
+    paintLine(prev.x, prev.y, pt.x, pt.y, strokeToolRef.current);
     lastPixelRef.current = pt;
   };
 
   const handlePreviewUp = () => {
+    if (panRef.current) {
+      panRef.current = null;
+      setIsPanning(false);
+    }
     if (!strokeRef.current) return;
     const changes = Array.from(strokeRef.current.values());
     strokeRef.current = null;
@@ -227,80 +312,160 @@ export function CanvasWorkbench() {
     });
   };
 
+  const presetLabel = () => {
+    switch (options.preset) {
+      case "inkXDog":
+        return t.presetInkXDog;
+      case "threshold":
+        return t.presetThreshold;
+      case "atkinson":
+        return t.presetAtkinson;
+      case "halftone":
+        return t.presetHalftone;
+      default:
+        return t.presetLineArt;
+    }
+  };
+
   const renderPreviewFrame = (compact = false) => {
-    const canvasStyle: React.CSSProperties =
-      zoomPreset === "fit" || compact
-        ? { width: "100%", height: "auto", maxHeight: compact ? "100%" : "68vh" }
-        : { width: `${CANVAS_WIDTH * zoomPreset}px`, height: `${CANVAS_HEIGHT * zoomPreset}px` };
+    const isFixedZoom = zoomPreset !== "fit" && !compact;
+    const canvasSizing: React.CSSProperties = isFixedZoom
+      ? { width: `${CANVAS_WIDTH * zoomPreset}px`, height: `${CANVAS_HEIGHT * zoomPreset}px` }
+      : { width: "100%", maxWidth: compact ? (splitOrientation === "vertical" ? "590px" : "100%") : "820px" };
+
+    const canvasCursor = isPanning
+      ? "grabbing"
+      : activeModeTool === "hand" || isDrawing
+        ? "grab"
+        : "crosshair";
 
     return (
       <div
-        ref={previewWrapRef}
-        className="flex h-full w-full items-center justify-center overflow-auto p-3"
+        ref={previewScrollRef}
+        className={`scroll-isolate flex h-full w-full flex-col items-center justify-center overflow-auto ${
+          compact ? "px-2 py-1" : "px-4 py-3 sm:px-6"
+        }`}
       >
         <div
-          className="relative shrink-0 overflow-hidden rounded-lg border-2 bg-white"
-          style={{
-            borderColor: processing ? "var(--ink-purple)" : "var(--border-strong)",
-            boxShadow: processing ? "0 0 0 3px var(--ink-lime), var(--shadow-sticker)" : "var(--shadow-sticker)",
-            ...canvasStyle,
-            aspectRatio: "320 / 120",
-          }}
+          className={`shrink-0 ${compact ? "w-full" : "ceramic-bezel p-3.5 sm:p-4"}`}
+          style={compact ? { maxWidth: splitOrientation === "vertical" ? "590px" : "100%" } : canvasSizing}
         >
-          <canvas
-            ref={previewCanvasRef}
-            width={CANVAS_WIDTH}
-            height={CANVAS_HEIGHT}
-            onPointerDown={handlePreviewDown}
-            onPointerMove={handlePreviewMove}
-            onPointerUp={handlePreviewUp}
-            onPointerCancel={handlePreviewUp}
-            className="pixelated block h-full w-full touch-none"
+          {!compact && (
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 font-mono-num text-[11px]" style={{ color: "var(--text-muted)" }}>
+              <div className="flex items-center gap-2">
+                <span
+                  className="chamfer-badge px-2 py-0.5 font-sans text-[10.5px] font-semibold"
+                  style={{ backgroundColor: "var(--bg-well)", color: "var(--text-primary)" }}
+                >
+                  {presetLabel()}
+                </span>
+                <span>{t.canvasSize}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span>{planSummary ? `${t.blackPixels} ${planSummary.blackPixels.toLocaleString()}` : "—"}</span>
+                <span className="hidden sm:inline" style={{ opacity: 0.6 }}>
+                  0 · 80 · 160 · 240 · 320
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div
+            className="relative overflow-hidden rounded-xl bg-white"
             style={{
-              cursor: isDrawing
-                ? "wait"
-                : touchupTool === "pen" || touchupTool === "eraser"
-                  ? "crosshair"
-                  : "default",
+              aspectRatio: "320 / 120",
+              border: processing ? "1.5px solid var(--lime-line)" : "1px solid var(--border-strong)",
+              boxShadow: processing ? "0 0 0 3px var(--turf-stripe)" : "none",
             }}
-          />
-
-          {/* Crisp CSS pixel grid overlay */}
-          {pixelGrid && (
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                backgroundImage:
-                  "linear-gradient(to right, rgba(142,92,255,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(142,92,255,0.22) 1px, transparent 1px)",
-                backgroundSize: `${100 / CANVAS_WIDTH}% ${100 / CANVAS_HEIGHT}%`,
+          >
+            <canvas
+              ref={previewCanvasRef}
+              width={CANVAS_WIDTH}
+              height={CANVAS_HEIGHT}
+              onPointerDown={handlePreviewDown}
+              onPointerMove={handlePreviewMove}
+              onPointerUp={handlePreviewUp}
+              onPointerCancel={handlePreviewUp}
+              onPointerLeave={() => {
+                if (!strokeRef.current) setHoverPx(null);
               }}
+              onContextMenu={(e) => e.preventDefault()}
+              className="pixelated block h-full w-full touch-none"
+              style={{ cursor: canvasCursor }}
             />
-          )}
 
-          {/* Live drawing cursor & scanned region highlight */}
-          {isDrawing && drawingProgress && (
-            <>
+            {/* Crisp CSS pixel grid overlay */}
+            {pixelGrid && (
               <div
-                className="pointer-events-none absolute inset-x-0 top-0"
+                className="pointer-events-none absolute inset-0"
                 style={{
-                  height: `${(drawingProgress.row / CANVAS_HEIGHT) * 100}%`,
-                  backgroundColor: "rgba(0, 229, 212, 0.14)",
-                  borderBottom: "1.5px solid var(--ink-cyan)",
+                  backgroundImage:
+                    "linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)",
+                  backgroundSize: `${100 / CANVAS_WIDTH}% ${100 / CANVAS_HEIGHT}%`,
                 }}
               />
-              <div
-                className="cursor-pulse pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
-                style={{
-                  left: `${((drawingProgress.column + 0.5) / CANVAS_WIDTH) * 100}%`,
-                  top: `${((drawingProgress.row + 0.5) / CANVAS_HEIGHT) * 100}%`,
-                  borderColor: "#ffffff",
-                  backgroundColor: "var(--ink-magenta)",
-                  boxShadow: "0 0 0 2px var(--ink-lime), 0 0 12px var(--ink-magenta)",
-                }}
-              />
-            </>
-          )}
+            )}
+
+            {/* Live drawing scan progress + Turf-Magenta crosshair */}
+            {isDrawing && drawingProgress && (
+              <>
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0"
+                  style={{
+                    height: `${(drawingProgress.row / CANVAS_HEIGHT) * 100}%`,
+                    backgroundColor: "var(--turf-stripe)",
+                    borderBottom: "1.5px solid var(--lime-line)",
+                  }}
+                />
+                <div
+                  className="scanner-pulse pointer-events-none absolute h-4 w-4 rounded-full border-2"
+                  style={{
+                    left: `${((drawingProgress.column + 0.5) / CANVAS_WIDTH) * 100}%`,
+                    top: `${((drawingProgress.row + 0.5) / CANVAS_HEIGHT) * 100}%`,
+                    borderColor: "#ffffff",
+                    backgroundColor: "var(--magenta)",
+                    boxShadow: "0 0 0 2px var(--lime), 0 0 12px var(--magenta)",
+                  }}
+                />
+              </>
+            )}
+          </div>
         </div>
+
+        {/* Live Pixel Coordinate HUD */}
+        {!compact && (
+          <div className="mt-3 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-2 font-mono-num text-[11px]" style={{ color: "var(--text-muted)" }}>
+            <div
+              className="inline-flex items-center gap-2 rounded-full border px-3 py-1"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: "var(--border)",
+                color: "var(--text-primary)",
+              }}
+            >
+              {hoverPx ? (
+                <>
+                  <span
+                    className="h-2.5 w-2.5 rounded-sm border"
+                    style={{
+                      backgroundColor: hoverPx.value === 0 ? "#14181f" : "#ffffff",
+                      borderColor: "var(--border-strong)",
+                    }}
+                  />
+                  <span>
+                    ({String(hoverPx.x).padStart(3, " ")}, {String(hoverPx.y).padStart(3, " ")}) ·{" "}
+                    {hoverPx.value === 0 ? t.pixelBlack : t.pixelWhite}
+                  </span>
+                </>
+              ) : (
+                <span style={{ color: "var(--text-muted)" }}>
+                  (  —,   —) · {t.canvasSize}
+                </span>
+              )}
+            </div>
+            <span className="font-sans text-[11.5px]">{t.canvasShortcutsHint}</span>
+          </div>
+        )}
       </div>
     );
   };
@@ -313,147 +478,191 @@ export function CanvasWorkbench() {
     const heightPct = ((loadedImage.height * transform.scale) / CANVAS_HEIGHT) * 100;
 
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-3">
+      <div
+        className={`flex h-full w-full flex-col items-center justify-center gap-2.5 ${
+          compact ? "px-2 py-1" : "px-4 py-3 sm:px-6"
+        }`}
+      >
         <div
-          ref={compRef}
-          onPointerDown={handleCompDown}
-          onPointerMove={handleCompMove}
-          onPointerUp={handleCompUp}
-          onPointerCancel={handleCompUp}
-          onWheel={handleCompWheel}
-          className="relative w-full overflow-hidden rounded-lg border-2 bg-white select-none touch-none"
-          style={{
-            maxWidth: compact ? "100%" : "920px",
-            aspectRatio: "320 / 120",
-            borderColor: "var(--ink-purple)",
-            boxShadow: "var(--shadow-sticker-purple)",
-            cursor: isDrawing ? "not-allowed" : "grab",
-          }}
+          className={compact ? "w-full" : "ceramic-bezel w-full max-w-[820px] p-3.5 sm:p-4"}
+          style={compact ? { maxWidth: splitOrientation === "vertical" ? "590px" : "100%" } : undefined}
         >
-          <img
-            src={loadedImage.previewDataUrl}
-            alt=""
-            draggable={false}
-            style={{
-              position: "absolute",
-              left: `${leftPct}%`,
-              top: `${topPct}%`,
-              width: `${widthPct}%`,
-              height: `${heightPct}%`,
-              maxWidth: "none",
-              maxHeight: "none",
-              pointerEvents: "none",
-            }}
-          />
-          {/* Subtle rule-of-thirds guide */}
           <div
-            className="pointer-events-none absolute inset-0"
+            ref={compRef}
+            onPointerDown={handleCompDown}
+            onPointerMove={handleCompMove}
+            onPointerUp={handleCompUp}
+            onPointerCancel={handleCompUp}
+            onWheel={handleCompWheel}
+            className="relative w-full select-none overflow-hidden rounded-xl bg-white touch-none"
             style={{
-              border: "1px dashed rgba(107, 44, 245, 0.3)",
-              backgroundImage:
-                "linear-gradient(to right, rgba(107,44,245,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(107,44,245,0.12) 1px, transparent 1px)",
-              backgroundSize: "33.333% 33.333%",
+              aspectRatio: "320 / 120",
+              border: "1px solid var(--border-strong)",
+              cursor: isDrawing ? "not-allowed" : "grab",
             }}
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-2 text-[11.5px]" style={{ color: "var(--text-muted)" }}>
-          <span>{t.compositionHint}</span>
-          <button
-            type="button"
-            disabled={isDrawing}
-            onClick={resetComposition}
-            className="ink-btn px-2 py-0.5 text-[11.5px]"
           >
-            <RotateCcw className="h-3 w-3" />
-            {t.resetComposition}
-          </button>
+            <img
+              src={loadedImage.previewDataUrl}
+              alt=""
+              draggable={false}
+              style={{
+                position: "absolute",
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+                width: `${widthPct}%`,
+                height: `${heightPct}%`,
+                maxWidth: "none",
+                maxHeight: "none",
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, rgba(126,163,0,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(126,163,0,0.22) 1px, transparent 1px)",
+                backgroundSize: "33.333% 33.333%",
+              }}
+            />
+          </div>
         </div>
+
+        {!compact && (
+          <div className="flex flex-wrap items-center justify-center gap-3 text-[12px]" style={{ color: "var(--text-muted)" }}>
+            <span>{t.compositionHint}</span>
+            <span className="font-mono-num">
+              {formatText(t.zoomReadout, { scale: transform.scale.toFixed(2) })}
+            </span>
+            <button
+              type="button"
+              disabled={isDrawing}
+              onClick={resetComposition}
+              className="ceramic-btn px-3 py-1 text-[11.5px]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>{t.resetComposition}</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Workbench toolbar */}
+      {/* Sub-toolbar */}
       <div
-        className="flex flex-wrap items-center justify-between gap-2 border-b-2 px-3 py-2"
-        style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-surface)" }}
+        className="flex min-h-[44px] shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 sm:px-4"
+        style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-subtle)" }}
       >
-        {/* View mode switcher */}
-        <div
-          className="flex items-center gap-1 rounded-xl border-2 p-0.5"
-          style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-input)" }}
-        >
-          {(
-            [
-              ["preview", Eye, t.tabPreview],
-              ["composition", Move, t.tabComposition],
-              ["split", Columns2, t.tabSplit],
-            ] as Array<[ViewMode, typeof Eye, string]>
-          ).map(([mode, Icon, label]) => {
-            const active = viewMode === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setViewMode(mode)}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-bold transition-colors"
-                style={{
-                  backgroundColor: active ? "var(--ink-lime)" : "transparent",
-                  color: active ? "#14131d" : "var(--text-secondary)",
-                }}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2">
+          {/* View mode segmented ceramic pill */}
+          <div
+            className="flex items-center gap-0.5 rounded-full border p-0.5"
+            style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-well)" }}
+          >
+            {(
+              [
+                ["preview", Eye, t.tabPreview],
+                ["composition", Move, t.tabComposition],
+                ["split", Rows2, t.tabSplit],
+              ] as Array<[ViewMode, typeof Eye, string]>
+            ).map(([mode, Icon, label]) => {
+              const active = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors"
+                  style={{
+                    backgroundColor: active ? "var(--bg-surface)" : "transparent",
+                    color: active ? "var(--text-primary)" : "var(--text-secondary)",
+                    boxShadow: active ? "var(--shadow-ceramic-sm)" : "none",
+                    fontWeight: active ? 600 : 500,
+                  }}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {viewMode === "split" && (
+            <button
+              type="button"
+              onClick={() =>
+                setSplitOrientation(splitOrientation === "vertical" ? "horizontal" : "vertical")
+              }
+              className="ceramic-btn px-2.5 py-1 text-[11.5px]"
+              title={splitOrientation === "vertical" ? t.splitHorizontal : t.splitVertical}
+            >
+              {splitOrientation === "vertical" ? (
+                <Rows2 className="h-3.5 w-3.5" />
+              ) : (
+                <Columns2 className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {splitOrientation === "vertical" ? t.splitVertical : t.splitHorizontal}
+              </span>
+            </button>
+          )}
         </div>
 
-        {/* Zoom + Grid + 1px Touch-up tools */}
+        {/* Zoom + Grid + Touch-up tools */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {viewMode !== "composition" && (
-            <>
-              <div
-                className="flex items-center rounded-lg border-2 p-0.5 text-[11px] font-bold"
-                style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-input)" }}
-              >
-                {(["fit", 1, 2, 3, 4] as const).map((z) => (
+          {viewMode === "preview" && (
+            <div
+              className="hidden items-center rounded-full border p-0.5 font-mono-num text-[11px] sm:flex"
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-well)" }}
+            >
+              {ZOOM_PRESETS.map((z) => {
+                const active = zoomPreset === z;
+                return (
                   <button
                     key={String(z)}
                     type="button"
                     onClick={() => setZoomPreset(z)}
-                    className="cursor-pointer rounded px-1.5 py-0.5"
+                    className="cursor-pointer rounded-full px-2 py-0.5 font-medium transition-colors"
                     style={{
-                      backgroundColor: zoomPreset === z ? "var(--ink-purple)" : "transparent",
-                      color: zoomPreset === z ? "#fff" : "var(--text-secondary)",
+                      backgroundColor: active ? "var(--bg-surface)" : "transparent",
+                      color: active ? "var(--text-primary)" : "var(--text-secondary)",
+                      boxShadow: active ? "var(--shadow-ceramic-sm)" : "none",
                     }}
                   >
                     {z === "fit" ? t.zoomFit : `${z}×`}
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
+          )}
 
+          {viewMode !== "composition" && (
+            <>
               <button
                 type="button"
                 onClick={() => setPixelGrid(!pixelGrid)}
-                className="ink-btn px-2 py-1 text-[11.5px]"
+                className="ceramic-btn px-2.5 py-1 text-[11.5px]"
                 style={
                   pixelGrid
-                    ? { backgroundColor: "var(--ink-purple)", color: "#fff", borderColor: "var(--ink-lime)" }
+                    ? {
+                        backgroundColor: "var(--text-primary)",
+                        color: "var(--bg-surface)",
+                        borderColor: "var(--text-primary)",
+                      }
                     : undefined
                 }
-                title={t.pixelGrid}
+                title={`${t.pixelGrid} (G)`}
+                aria-pressed={pixelGrid}
               >
                 <Grid3x3 className="h-3.5 w-3.5" />
                 <span className="hidden md:inline">{t.pixelGrid}</span>
               </button>
 
-              <div className="mx-0.5 h-5 w-px" style={{ backgroundColor: "var(--border)" }} />
-
               <div
-                className="flex items-center gap-0.5 rounded-lg border-2 p-0.5"
-                style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-input)" }}
+                className="flex items-center gap-0.5 rounded-full border p-0.5"
+                style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-well)" }}
                 title={isDrawing ? t.touchupLocked : undefined}
               >
                 {(
@@ -463,7 +672,7 @@ export function CanvasWorkbench() {
                     ["eraser", Eraser, t.toolEraser],
                   ] as Array<[TouchupTool, typeof Hand, string]>
                 ).map(([tool, Icon, label]) => {
-                  const active = touchupTool === tool;
+                  const active = activeModeTool === tool;
                   return (
                     <button
                       key={tool}
@@ -472,10 +681,11 @@ export function CanvasWorkbench() {
                       onClick={() => setTouchupTool(tool)}
                       title={label}
                       aria-label={label}
-                      className="flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11.5px] font-bold disabled:opacity-40"
+                      aria-pressed={active}
+                      className="flex h-6 w-7 cursor-pointer items-center justify-center rounded-full transition-colors disabled:opacity-40"
                       style={{
-                        backgroundColor: active ? "var(--ink-lime)" : "transparent",
-                        color: active ? "#14131d" : "var(--text-secondary)",
+                        backgroundColor: active ? "var(--lime)" : "transparent",
+                        color: active ? "var(--lime-ink)" : "var(--text-secondary)",
                       }}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -488,7 +698,7 @@ export function CanvasWorkbench() {
                 type="button"
                 disabled={isDrawing || undoStack.length === 0}
                 onClick={undoEdit}
-                className="ink-btn p-1"
+                className="ceramic-btn h-7 w-7 p-0"
                 title={t.undo}
                 aria-label={t.undo}
               >
@@ -498,7 +708,7 @@ export function CanvasWorkbench() {
                 type="button"
                 disabled={isDrawing || redoStack.length === 0}
                 onClick={redoEdit}
-                className="ink-btn p-1"
+                className="ceramic-btn h-7 w-7 p-0"
                 title={t.redo}
                 aria-label={t.redo}
               >
@@ -510,8 +720,12 @@ export function CanvasWorkbench() {
                   type="button"
                   disabled={isDrawing}
                   onClick={clearAllEdits}
-                  className="ink-btn px-2 py-1 text-[11px]"
-                  style={{ borderColor: "var(--ink-magenta)", color: "var(--ink-magenta)" }}
+                  className="ceramic-btn px-2.5 py-1 text-[11.5px]"
+                  style={{
+                    backgroundColor: "var(--magenta-soft)",
+                    borderColor: "var(--magenta)",
+                    color: "var(--magenta-ink)",
+                  }}
                   title={t.clearEdits}
                 >
                   <Trash2 className="h-3 w-3" />
@@ -523,31 +737,73 @@ export function CanvasWorkbench() {
         </div>
       </div>
 
-      {/* Error notice */}
+      {/* Error banner */}
       {processError && (
         <div
-          className="px-3 py-1.5 text-[12px] font-semibold"
-          style={{ backgroundColor: "var(--ink-magenta)", color: "#fff" }}
+          className="px-4 py-1.5 text-[12px] font-medium"
+          style={{ backgroundColor: "var(--magenta)", color: "#ffffff" }}
         >
           {formatText(t.stateError, { message: processError })}
         </div>
       )}
 
-      {/* Main canvas stage */}
+      {/* Stage Area */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {viewMode === "preview" && renderPreviewFrame(false)}
         {viewMode === "composition" && renderCompositionFrame(false)}
         {viewMode === "split" && (
-          <div className="grid h-full grid-cols-1 gap-1 p-2 lg:grid-cols-2">
-            <div className="flex min-h-0 flex-col rounded-xl border-2" style={{ borderColor: "var(--border)", backgroundColor: "rgba(0,0,0,0.08)" }}>
-              <div className="px-3 pt-2 text-[11px] font-extrabold uppercase tracking-wider" style={{ color: "var(--ink-purple)" }}>
-                01 · {t.tabComposition}
+          <div
+            className={`scroll-isolate mx-auto grid h-full w-full max-w-[960px] gap-2.5 overflow-y-auto p-3 sm:p-4 ${
+              splitOrientation === "vertical"
+                ? "grid-cols-1 content-center"
+                : "grid-cols-1 items-center lg:grid-cols-2"
+            }`}
+          >
+            <div className="ceramic-card flex min-h-0 flex-col p-2.5">
+              <div className="mb-1 flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2 text-[11.5px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                  <span
+                    className="font-mono-num rounded px-1.5 py-0.5 text-[10.5px]"
+                    style={{ backgroundColor: "var(--bg-well)", color: "var(--text-secondary)" }}
+                  >
+                    01
+                  </span>
+                  <span>{t.tabComposition}</span>
+                  <span className="hidden font-normal sm:inline" style={{ color: "var(--text-muted)" }}>
+                    {t.compositionHint}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={isDrawing}
+                  onClick={resetComposition}
+                  className="ceramic-btn px-2.5 py-0.5 text-[11px]"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>{t.resetComposition}</span>
+                </button>
               </div>
               <div className="min-h-0 flex-1">{renderCompositionFrame(true)}</div>
             </div>
-            <div className="flex min-h-0 flex-col rounded-xl border-2" style={{ borderColor: "var(--border)", backgroundColor: "rgba(0,0,0,0.08)" }}>
-              <div className="px-3 pt-2 text-[11px] font-extrabold uppercase tracking-wider" style={{ color: "var(--ink-cyan)" }}>
-                02 · {t.tabPreview} ({t.canvasSize})
+
+            <div className="ceramic-card flex min-h-0 flex-col p-2.5">
+              <div className="mb-1 flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2 text-[11.5px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                  <span
+                    className="font-mono-num rounded px-1.5 py-0.5 text-[10.5px]"
+                    style={{ backgroundColor: "var(--lime)", color: "var(--lime-ink)" }}
+                  >
+                    02
+                  </span>
+                  <span>{t.tabPreview}</span>
+                  <span className="font-mono-num font-normal" style={{ color: "var(--text-muted)" }}>
+                    {t.canvasSize}
+                  </span>
+                </div>
+                <span className="font-mono-num text-[11px]" style={{ color: "var(--text-muted)" }}>
+                  {presetLabel()}
+                  {planSummary ? ` · ${planSummary.blackPixels.toLocaleString()}` : ""}
+                </span>
               </div>
               <div className="min-h-0 flex-1">{renderPreviewFrame(true)}</div>
             </div>

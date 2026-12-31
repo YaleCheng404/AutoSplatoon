@@ -28,11 +28,13 @@ Drop a PNG, JPG, WebP, BMP, GIF, TIFF, or SVG file into the window, click the dr
 
 ![AutoSplatoon sample gallery in English with Squid Party, Ink Party, and Controller Lines](docs/images/examples/en/sample-gallery.png)
 
-Switch between **Preview** (the 1-bit result), **Compose** (drag and zoom the source inside the 320 × 120 frame, with transparent areas filled white), and **Split** (side-by-side comparison). The canvas toolbar gives you zoom presets, a pixel grid, a 1 px pen and eraser, and undo/redo. Theme switching (system, light, dark), live English and Chinese switching, and **Reduce motion** are in the top bar.
+AutoSplatoon uses a frameless, integrated titlebar. When no image is loaded, the welcome stage fills the window with the drop zone and three built-in samples. Once an image is open, switch between **Preview** (the 1-bit result with a pixel ruler and live coordinate HUD), **Compose** (drag and zoom inside the 320 × 120 frame, with transparent areas filled white), and **Split** (vertical stacked comparison tailored to the 8:3 aspect ratio, with a toggle for side-by-side). The canvas toolbar provides `Fit / 1× / 2× / 3× / 4× / 6× / 8×` zoom, pixel grid (`G`), pan (`H` or hold `Space`), 1 px pen (`B`), eraser (`E` or right-click), and undo/redo (`Ctrl+Z` / `Ctrl+Y`).
 
-![Light workbench with the Squid Party 320 × 120 line art preview and settings panel](docs/images/examples/en/workbench-light.png)
+The right inspector splits into **Image** and **Hardware** tabs so controls never crowd each other, while the bottom bar condenses into a single live progress row. Click the hardware status pill in the titlebar to jump straight to the Hardware tab, and open **Preferences** in the top bar for theme (system, light, dark), live English/Chinese switching, and **Reduce motion**.
 
-![Dark split view comparing composition framing and the 320 × 120 monochrome output](docs/images/examples/en/workbench-split.png)
+![Light workbench with the Squid Party 320 × 120 line art preview and Image inspector](docs/images/examples/en/workbench-light.png)
+
+![Dark stacked split view comparing composition framing above and the 320 × 120 monochrome output below](docs/images/examples/en/workbench-split.png)
 
 ![Color source and all five conversion styles applied to Squid Party](docs/images/examples/en/squid-party-presets.png)
 
@@ -44,7 +46,7 @@ Switch between **Preview** (the 1-bit result), **Compose** (drag and zoom the so
 | Atkinson | Photos and gradients where bright areas should stay open |
 | Halftone | Ordered Bayer dot patterns (`4×4` or `8×8`) |
 
-The settings panel only shows controls that apply to the active style (detail, denoise, line width, threshold with Auto Otsu, dot size, and invert), plus collapsible brightness, contrast, and sharpen sliders. Preview, PNG export, and the drawing plan all use the same 320 × 120 bitmap.
+The **Image** inspector only shows controls that apply to the active style (detail, denoise, line width, threshold with Auto Otsu, dot size, and invert), plus collapsible brightness, contrast, and sharpen sliders. Preview, PNG export, and the drawing plan all use the same 320 × 120 bitmap.
 
 [View all three samples, five preset outputs, UI screenshots, and artwork credits](docs/images/README.md)
 
@@ -52,24 +54,21 @@ The settings panel only shows controls that apply to the active style (detail, d
 
 You need either a classic ESP32 board (WROOM, WROVER, or PICO, for Switch 1 and 2) or an ESP32-S3 board (for Switch 2 only), a USB data cable, and a Nintendo Switch. Both firmwares stay wire-compatible with UARTSwitchCon 1.2 at 19200 baud, and ESP32-S3 also accepts input over native USB Serial/JTAG. See [docs/hardware.md](docs/hardware.md) for board details and troubleshooting.
 
-1. Plug in the board over USB, refresh the port list, and pick its serial port in the settings panel.
+1. Plug in the board over USB, open the **Hardware** tab (or click the titlebar status pill), refresh the port list, and pick its serial port.
 2. Click **Flash firmware** on first use. AutoSplatoon detects ESP32 or ESP32-S3 automatically and writes the matching merged image to `0x0`, overwriting whatever firmware was on the board.
-3. Click **Connect** to open the serial link, then open **Change Grip/Order** on your Switch:
-   - **ESP32-S3 (Switch 2)**: pairs directly over BLE as soon as the Switch opens the screen, without pressing **Pair (L + R)**.
-   - **Classic ESP32 (Switch 1 and 2)**: open **Manual controls / Pairing** and hold **Pair (L + R)** until the app shows the controller is active.
-   Neither board stores pairing records, so every reboot or disconnect starts fresh in pairing mode.
+3. Click **Connect** to open the serial link, then open **Manual controls / Pairing**. Hold **Pair (L + R)** on your Switch's **Change Grip/Order** screen until the app shows the controller is active (classic ESP32 works on Switch 1 and 2; ESP32-S3 works on Switch 2 only). Neither board stores pairing records, so every power-on or disconnect requires pairing again.
 4. Load an image or sample, inspect the 320 × 120 preview, and clean up small details like eyes or text if needed.
-5. In Splatoon's drawing screen, clear the canvas, choose the smallest brush, move the cursor to `(0, 0)`, turn off Switch Auto-Sleep, and click **Start**. Each press and release lasts 40 ms by default (adjustable from 20 to 500 ms in Settings). You can pause, resume, or stop at any time, and optionally press `−` automatically to save when finished.
+5. In Splatoon's drawing screen, clear the canvas, choose the smallest brush, move the cursor to `(0, 0)`, turn off Switch Auto-Sleep, and click **Start** in the bottom progress bar. Each press and release lasts 40 ms by default (adjustable from 20 to 500 ms in the Hardware tab). You can pause, resume, or stop at any time, and optionally press `−` automatically to save when finished.
 
-![Flash ESP32 firmware dialog showing UARTSwitchCon 1.2 and port COM4](docs/images/examples/en/flash-dialog.png)
+![Flash ESP32 / ESP32-S3 firmware dialog showing step progress and live espflash logs](docs/images/examples/en/flash-dialog.png)
 
 If pairing or flashing fails, see [connection troubleshooting](docs/hardware.md#troubleshooting).
 
 ## Manual controls
 
-Use the directional and face buttons to check cursor movement and test inputs before drawing. Classic ESP32 users also hold **Pair (L + R)** here to pair with the Switch (ESP32-S3 pairs directly on Switch 2 without holding it).
+Use the directional and face buttons to check cursor movement and test inputs before drawing. Hold **Pair (L + R)** here to pair either a classic ESP32 or an ESP32-S3 with your Switch after power-on or disconnect.
 
-![Manual controls and pairing dialog with Switch Pro Controller buttons](docs/images/examples/en/manual-control.png)
+![Manual controls and pairing dialog laid out like a compact Switch Pro Controller](docs/images/examples/en/manual-control.png)
 
 Inputs stay held only while the mouse button is down, and release immediately if you let go, switch windows, close the dialog, or disconnect the serial port. Stop an active drawing before opening Manual controls to recalibrate.
 
