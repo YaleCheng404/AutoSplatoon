@@ -6,3 +6,6 @@ contact_links:
   - name: 中文使用说明与设备连接
     url: https://github.com/YaleCheng404/AutoSplatoon/blob/master/README.zh-CN.md
     about: 查看下载、图片处理、开发板配对和首次绘图步骤。
+- name: Questions & community discussions / 使用求助与交流
+    url: https://github.com/YaleCheng404/AutoSplatoon/discussions
+    about: Ask hardware/setup questions, share artwork, or discuss ideas in Discussions. / 开发板配对求助、晒图或功能讨论请前往 Discussions。
