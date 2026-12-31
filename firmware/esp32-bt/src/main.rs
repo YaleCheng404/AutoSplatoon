@@ -22,6 +22,7 @@ static CURRENT_INPUT: Mutex<ControllerInput> = Mutex::new(ControllerInput::neutr
 static UART_SYNCED: AtomicBool = AtomicBool::new(false);
 static BT_CONNECTED: AtomicBool = AtomicBool::new(false);
 static BT_PAIRED: AtomicBool = AtomicBool::new(false);
+static HOST_STOPPED: AtomicBool = AtomicBool::new(false);
 static REPORT_TIMER: AtomicU8 = AtomicU8::new(0);
 static BT_MAC: Mutex<[u8; 6]> = Mutex::new([0xd4, 0xf0, 0x57, 0x10, 0x20, 0x30]);
 
@@ -156,7 +157,19 @@ fn boot_button_init() {
     }
 }
 
+fn make_pro_cod() -> sys::esp_bt_cod_t {
+    let mut cod = sys::esp_bt_cod_t::default();
+    cod.set_minor(2);
+    cod.set_major(5);
+    cod.set_service(1);
+    cod
+}
+
 fn clear_bonds_and_restart() -> ! {
+    unsafe {
+        let _ = sys::esp_bt_hid_device_virtual_cable_unplug();
+    }
+    std::thread::sleep(Duration::from_millis(250));
     unsafe {
         let _ = sys::esp_bt_hid_device_disconnect();
         let mut dev_num = sys::esp_bt_gap_get_bond_device_num();
@@ -203,8 +216,9 @@ unsafe extern "C" fn bt_gap_cb(
         }
         sys::esp_bt_gap_cb_event_t_ESP_BT_GAP_AUTH_CMPL_EVT => {
             if (*param).auth_cmpl.stat == sys::esp_bt_status_t_ESP_BT_STATUS_SUCCESS {
-                let bda = (*param).auth_cmpl.bda;
+                let mut bda = (*param).auth_cmpl.bda;
                 nvs_write_6(NVS_KEY_PEER, &bda);
+                let _ = sys::esp_bt_hid_device_connect(bda.as_mut_ptr());
             }
         }
         _ => {}
@@ -228,6 +242,29 @@ static mut HID_QOS: sys::esp_hidd_qos_param_t = sys::esp_hidd_qos_param_t {
     access_latency: 0,
     delay_variation: 0,
 };
+
+unsafe fn handle_hid_output(report_id: u8, data_ptr: *const u8, len: usize) {
+    if data_ptr.is_null() || len == 0 {
+        return;
+    }
+    let slice = std::slice::from_raw_parts(data_ptr, len);
+    let mac = *BT_MAC.lock().unwrap();
+    let inp = *CURRENT_INPUT.lock().unwrap();
+    if let Some(mut outcome) = handle_output_report(mac, next_timer(), &inp, report_id, slice) {
+        if outcome.host_stopped {
+            HOST_STOPPED.store(true, Ordering::Release);
+        }
+        let _ = sys::esp_bt_hid_device_send_report(
+            sys::esp_hidd_report_type_t_ESP_HIDD_REPORT_TYPE_INTRDATA,
+            0x21,
+            outcome.reply.len() as u16,
+            outcome.reply.as_mut_ptr(),
+        );
+        if outcome.mark_paired {
+            BT_PAIRED.store(true, Ordering::Release);
+        }
+    }
+}
 
 unsafe extern "C" fn hidd_cb(
     event: sys::esp_hidd_cb_event_t,
@@ -255,11 +292,10 @@ unsafe extern "C" fn hidd_cb(
         sys::esp_hidd_cb_event_t_ESP_HIDD_REGISTER_APP_EVT => {
             if (*param).register_app.status == sys::esp_hidd_status_t_ESP_HIDD_SUCCESS {
                 let _ = sys::esp_bt_gap_set_device_name(c"Pro Controller".as_ptr());
-                let mut cod = sys::esp_bt_cod_t::default();
-                cod.set_minor(2);
-                cod.set_major(5);
-                cod.set_service(1);
-                let _ = sys::esp_bt_gap_set_cod(cod, sys::esp_bt_cod_mode_t_ESP_BT_SET_COD_ALL);
+                let _ = sys::esp_bt_gap_set_cod(
+                    make_pro_cod(),
+                    sys::esp_bt_cod_mode_t_ESP_BT_INIT_COD,
+                );
                 let _ = sys::esp_bt_gap_set_scan_mode(
                     sys::esp_bt_connection_mode_t_ESP_BT_CONNECTABLE,
                     sys::esp_bt_discovery_mode_t_ESP_BT_GENERAL_DISCOVERABLE,
@@ -273,6 +309,7 @@ unsafe extern "C" fn hidd_cb(
         sys::esp_hidd_cb_event_t_ESP_HIDD_OPEN_EVT => {
             let open = (*param).open;
             if open.conn_status == sys::esp_hidd_connection_state_t_ESP_HIDD_CONN_STATE_CONNECTED {
+                HOST_STOPPED.store(false, Ordering::Release);
                 nvs_write_6(NVS_KEY_PEER, &open.bd_addr);
                 BT_CONNECTED.store(true, Ordering::Release);
                 let _ = sys::esp_bt_gap_set_scan_mode(
@@ -284,6 +321,7 @@ unsafe extern "C" fn hidd_cb(
         sys::esp_hidd_cb_event_t_ESP_HIDD_CLOSE_EVT => {
             BT_CONNECTED.store(false, Ordering::Release);
             BT_PAIRED.store(false, Ordering::Release);
+            HOST_STOPPED.store(false, Ordering::Release);
             let _ = sys::esp_bt_gap_set_scan_mode(
                 sys::esp_bt_connection_mode_t_ESP_BT_CONNECTABLE,
                 sys::esp_bt_discovery_mode_t_ESP_BT_GENERAL_DISCOVERABLE,
@@ -291,23 +329,13 @@ unsafe extern "C" fn hidd_cb(
         }
         sys::esp_hidd_cb_event_t_ESP_HIDD_INTR_DATA_EVT => {
             let intr = (*param).intr_data;
-            if !intr.data.is_null() && intr.len > 0 {
-                let slice = std::slice::from_raw_parts(intr.data, intr.len as usize);
-                let mac = *BT_MAC.lock().unwrap();
-                let inp = *CURRENT_INPUT.lock().unwrap();
-                if let Some(mut outcome) =
-                    handle_output_report(mac, next_timer(), &inp, intr.report_id, slice)
-                {
-                    let _ = sys::esp_bt_hid_device_send_report(
-                        sys::esp_hidd_report_type_t_ESP_HIDD_REPORT_TYPE_INTRDATA,
-                        0x21,
-                        outcome.reply.len() as u16,
-                        outcome.reply.as_mut_ptr(),
-                    );
-                    if outcome.mark_paired {
-                        BT_PAIRED.store(true, Ordering::Release);
-                    }
-                }
+            handle_hid_output(intr.report_id, intr.data, intr.len as usize);
+        }
+        sys::esp_hidd_cb_event_t_ESP_HIDD_SET_REPORT_EVT => {
+            let set_rep = (*param).set_report;
+            if set_rep.report_type == sys::esp_hidd_report_type_t_ESP_HIDD_REPORT_TYPE_OUTPUT {
+                let _ = sys::esp_bt_hid_device_report_error(0);
+                handle_hid_output(set_rep.report_id, set_rep.data, set_rep.len as usize);
             }
         }
         _ => {}
@@ -332,14 +360,17 @@ fn bt_init(base_mac: [u8; 6]) {
         assert_eq!(sys::esp_bluedroid_init(), sys::ESP_OK);
         assert_eq!(sys::esp_bluedroid_enable(), sys::ESP_OK);
 
+        let _ = sys::esp_bt_gap_set_cod(make_pro_cod(), sys::esp_bt_cod_mode_t_ESP_BT_INIT_COD);
         let mut iocap: sys::esp_bt_io_cap_t = sys::ESP_BT_IO_CAP_NONE as u8;
         let _ = sys::esp_bt_gap_set_security_param(
             sys::esp_bt_sp_param_t_ESP_BT_SP_IOCAP_MODE,
             ptr::addr_of_mut!(iocap).cast(),
             std::mem::size_of::<sys::esp_bt_io_cap_t>() as u8,
         );
+        let _ = sys::esp_bt_gap_set_device_name(c"Pro Controller".as_ptr());
 
         let _ = sys::esp_bt_gap_register_callback(Some(bt_gap_cb));
+        assert_eq!(sys::autosplatoon_sdp_init(), sys::ESP_OK);
         let _ = sys::esp_bt_hid_device_register_callback(Some(hidd_cb));
         let _ = sys::esp_bt_hid_device_init();
     }
@@ -398,7 +429,7 @@ fn spawn_hid_task() {
         .name("hid".into())
         .stack_size(4096)
         .spawn(|| loop {
-            if BT_CONNECTED.load(Ordering::Acquire) {
+            if BT_CONNECTED.load(Ordering::Acquire) && !HOST_STOPPED.load(Ordering::Acquire) {
                 let synced = UART_SYNCED.load(Ordering::Acquire);
                 let paired = BT_PAIRED.load(Ordering::Acquire);
                 if synced {

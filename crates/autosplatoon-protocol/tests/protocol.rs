@@ -201,6 +201,40 @@ fn switch1_reports_and_subcommands_match_expected_layout() {
         .unwrap()
         .mark_paired);
 
+    // SET_PAIRING (0x01) phase 1 returns reversed MAC and Pro Controller descriptor string.
+    cmd[9] = 0x01;
+    cmd[10] = 1;
+    let p1 = handle_output_report(mac, 10, &inp, 0x01, &cmd).unwrap();
+    assert_eq!(p1.reply[12], 0x81);
+    assert_eq!(p1.reply[13], 0x01);
+    assert_eq!(p1.reply[14], 1);
+    assert_eq!(&p1.reply[15..21], &[0x33, 0x22, 0x11, 0x57, 0xf0, 0xd4]);
+    assert_eq!(&p1.reply[21..24], &[0x00, 0x25, 0x08]);
+    assert_eq!(&p1.reply[24..38], b"Pro Controller");
+    assert_eq!(p1.reply[44], 0x68);
+    assert!(!p1.mark_paired && !p1.host_stopped);
+
+    cmd[10] = 2;
+    let p2 = handle_output_report(mac, 11, &inp, 0x01, &cmd).unwrap();
+    assert_eq!(p2.reply[12], 0x81);
+    assert_eq!(p2.reply[14], 2);
+    assert!(p2.reply[15..31].iter().all(|&b| b == 0));
+
+    // SET_HCI_STATE (0x06) with state=0 marks host_stopped.
+    cmd[9] = 0x06;
+    cmd[10] = 0;
+    let hci = handle_output_report(mac, 12, &inp, 0x01, &cmd).unwrap();
+    assert_eq!(hci.reply[12], 0x80);
+    assert_eq!(hci.reply[13], 0x06);
+    assert!(hci.host_stopped);
+
+    // Unknown subcommand returns default 0x80 ACK instead of dropping.
+    cmd[9] = 0x55;
+    let unk = handle_output_report(mac, 13, &inp, 0x01, &cmd).unwrap();
+    assert_eq!(unk.reply[12], 0x80);
+    assert_eq!(unk.reply[13], 0x55);
+    assert!(!unk.mark_paired && !unk.host_stopped);
+
     // Truncated packet must return None without panicking.
     assert!(handle_output_report(mac, 1, &inp, 0x01, &[0; 4]).is_none());
     assert!(handle_output_report(mac, 1, &inp, 0x10, &[0; 20]).is_none());

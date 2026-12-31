@@ -14,7 +14,7 @@ pub const HID_DESCRIPTOR: [u8; 170] = [
     0x75, 0x04, 0x95, 0x01, 0x81, 0x01, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x33, 0x09, 0x34,
     0x16, 0x00, 0x00, 0x27, 0xff, 0xff, 0x00, 0x00, 0x75, 0x10, 0x95, 0x04, 0x81, 0x02, 0x06, 0x01,
     0xff, 0x85, 0x01, 0x09, 0x01, 0x75, 0x08, 0x95, 0x30, 0x91, 0x02, 0x85, 0x10, 0x09, 0x10, 0x75,
-    0x08, 0x95, 0x30, 0x91, 0x02, 0x85, 0x11, 0x09, 0x11, 0x75, 0x08, 0x95, 0x30, 0x91, 0x02, 0x85,
+    0x08, 0x95, 0x09, 0x91, 0x02, 0x85, 0x11, 0x09, 0x11, 0x75, 0x08, 0x95, 0x30, 0x91, 0x02, 0x85,
     0x12, 0x09, 0x12, 0x75, 0x08, 0x95, 0x30, 0x91, 0x02, 0xc0,
 ];
 
@@ -22,6 +22,7 @@ pub const HID_DESCRIPTOR: [u8; 170] = [
 pub struct SubcommandOutcome {
     pub reply: [u8; 48],
     pub mark_paired: bool,
+    pub host_stopped: bool,
 }
 
 /// Fill the standard 11-byte header shared by input reports `0x30` and `0x21`.
@@ -122,33 +123,49 @@ fn build_spi_reply(
             r[38] = 0xa0;
         }
         0x0000_6020 => {
-            r[18] = 0x18;
-            r[19..43].fill(0xff);
+            const IMU_CALIB: [u8; 24] = [
+                0x23, 0x00, 0xb9, 0xff, 0x1a, 0x01, 0x00, 0x40, 0x00, 0x40, 0x00, 0x40, 0x01, 0x00,
+                0x01, 0x00, 0x01, 0x00, 0x3b, 0x34, 0x3b, 0x34, 0x3b, 0x34,
+            ];
+            let n = clamped_len.min(IMU_CALIB.len());
+            r[18] = n as u8;
+            r[19..19 + n].copy_from_slice(&IMU_CALIB[..n]);
         }
         0x0000_603d => {
-            // Factory left/right analog stick calibration matching UARTSwitchCon 1.2.
             const CALIB: [u8; 25] = [
-                0x00, 0x07, 0x70, 0x00, 0x08, 0x80, 0x00, 0x07, 0x70, 0x00, 0x08, 0x80, 0x00,
-                0x07, 0x70, 0x00, 0x07, 0x70, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                0x00, 0x08, 0x80, 0x00, 0x08, 0x80, 0x00, 0x08, 0x80, 0x00, 0x08, 0x80, 0x00,
+                0x08, 0x80, 0x00, 0x08, 0x80, 0xff, 0x2d, 0x2d, 0x2d, 0xe6, 0xe6, 0xe6,
             ];
-            r[18] = CALIB.len() as u8;
-            r[19..19 + CALIB.len()].copy_from_slice(&CALIB);
+            let n = clamped_len.min(CALIB.len());
+            r[18] = n as u8;
+            r[19..19 + n].copy_from_slice(&CALIB[..n]);
         }
         0x0000_6050 => {
             // Body (#232323), buttons (#ffffff), left grip (#951515), right grip (#151595).
             const COLORS: [u8; 13] = [
                 0x23, 0x23, 0x23, 0xff, 0xff, 0xff, 0x95, 0x15, 0x15, 0x15, 0x15, 0x95, 0xff,
             ];
-            r[18] = COLORS.len() as u8;
-            r[19..19 + COLORS.len()].copy_from_slice(&COLORS);
+            let n = clamped_len.min(COLORS.len());
+            r[18] = n as u8;
+            r[19..19 + n].copy_from_slice(&COLORS[..n]);
         }
         0x0000_6080 => {
-            r[18] = 0x18;
-            r[19..43].fill(0xff);
+            const PARAMS_6080: [u8; 24] = [
+                0x50, 0xfd, 0x00, 0x00, 0xc6, 0x0f, 0x0f, 0x30, 0x61, 0xae, 0x90, 0xd9, 0xd4, 0x14,
+                0x54, 0x41, 0x15, 0x54, 0xc7, 0x79, 0x9c, 0x33, 0x36, 0x63,
+            ];
+            let n = clamped_len.min(PARAMS_6080.len());
+            r[18] = n as u8;
+            r[19..19 + n].copy_from_slice(&PARAMS_6080[..n]);
         }
         0x0000_6098 => {
-            r[18] = 0x12;
-            r[19..37].fill(0xff);
+            const PARAMS_6098: [u8; 18] = [
+                0x0f, 0x30, 0x61, 0xae, 0x90, 0xd9, 0xd4, 0x14, 0x54, 0x41, 0x15, 0x54, 0xc7, 0x79,
+                0x9c, 0x33, 0x36, 0x63,
+            ];
+            let n = clamped_len.min(PARAMS_6098.len());
+            r[18] = n as u8;
+            r[19..19 + n].copy_from_slice(&PARAMS_6098[..n]);
         }
         0x0000_8010 => {
             r[18] = 0x18;
@@ -178,6 +195,29 @@ pub fn handle_output_report(
 
     let subcmd = data[9];
     match subcmd {
+        0x01 => {
+            // SET_PAIRING
+            let phase = data.get(10).copied().unwrap_or(0);
+            let mut r = base_reply_21(timer, input, 0x81, 0x01);
+            r[14] = phase;
+            if phase == 1 {
+                for i in 0..6 {
+                    r[15 + i] = bt_mac[5 - i];
+                }
+                const CONTROLLER_STRING: [u8; 24] = [
+                    0x00, 0x25, 0x08, b'P', b'r', b'o', b' ', b'C', b'o', b'n', b't', b'r', b'o',
+                    b'l', b'l', b'e', b'r', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x68,
+                ];
+                r[21..45].copy_from_slice(&CONTROLLER_STRING);
+            } else if phase == 2 {
+                r[15..31].fill(0);
+            }
+            Some(SubcommandOutcome {
+                reply: r,
+                mark_paired: false,
+                host_stopped: false,
+            })
+        }
         0x02 => {
             // REQUEST_DEVICE_INFO
             let mut r = base_reply_21(timer, input, 0x82, 0x02);
@@ -191,11 +231,13 @@ pub fn handle_output_report(
             Some(SubcommandOutcome {
                 reply: r,
                 mark_paired: false,
+                host_stopped: false,
             })
         }
         0x03 => Some(SubcommandOutcome {
             reply: base_reply_21(timer, input, 0x80, 0x03),
             mark_paired: false,
+            host_stopped: false,
         }),
         0x04 => {
             let mut r = base_reply_21(timer, input, 0x83, 0x04);
@@ -206,11 +248,22 @@ pub fn handle_output_report(
             Some(SubcommandOutcome {
                 reply: r,
                 mark_paired: false,
+                host_stopped: false,
+            })
+        }
+        0x06 => {
+            // SET_HCI_STATE
+            let state = data.get(10).copied().unwrap_or(1);
+            Some(SubcommandOutcome {
+                reply: base_reply_21(timer, input, 0x80, 0x06),
+                mark_paired: false,
+                host_stopped: state == 0,
             })
         }
         0x08 => Some(SubcommandOutcome {
             reply: base_reply_21(timer, input, 0x80, 0x08),
             mark_paired: false,
+            host_stopped: false,
         }),
         0x10 => {
             if data.len() < 14 {
@@ -221,6 +274,7 @@ pub fn handle_output_report(
             Some(SubcommandOutcome {
                 reply: build_spi_reply(timer, input, addr, req_len),
                 mark_paired: false,
+                host_stopped: false,
             })
         }
         0x21 => {
@@ -233,24 +287,33 @@ pub fn handle_output_report(
             Some(SubcommandOutcome {
                 reply: r,
                 mark_paired: true,
+                host_stopped: false,
             })
         }
         0x22 => Some(SubcommandOutcome {
             reply: base_reply_21(timer, input, 0x80, 0x22),
             mark_paired: false,
+            host_stopped: false,
         }),
         0x30 => Some(SubcommandOutcome {
             reply: base_reply_21(timer, input, 0x80, 0x30),
             mark_paired: true,
+            host_stopped: false,
         }),
         0x40 => Some(SubcommandOutcome {
             reply: base_reply_21(timer, input, 0x80, 0x40),
             mark_paired: false,
+            host_stopped: false,
         }),
         0x48 => Some(SubcommandOutcome {
             reply: base_reply_21(timer, input, 0x80, 0x48),
             mark_paired: false,
+            host_stopped: false,
         }),
-        _ => None,
+        other => Some(SubcommandOutcome {
+            reply: base_reply_21(timer, input, 0x80, other),
+            mark_paired: false,
+            host_stopped: false,
+        }),
     }
 }
