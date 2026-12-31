@@ -3,14 +3,14 @@
   "targets": {
     "esp32": {
       "file": "autosplatoon-esp32-bt.bin",
-      "length": 1089536,
-      "sha256": "3bbe2d6608e7b5be86315b6d036e25226de8ed64c02f7915aeddf43c662bb326",
+      "length": 1085440,
+      "sha256": "328776ed99843a7db6f876a8f27c76725a49651882b2fc63e4cba0e2bfbd2f6d",
       "transport": "Bluetooth Classic (Switch 1 & 2 Pro Controller)"
     },
     "esp32s3": {
       "file": "autosplatoon-esp32s3-ble.bin",
       "length": 1085440,
-      "sha256": "af104e4bae5244ca8f19e662684a28dd93844be0031aabe344310f3860f5722d",
+      "sha256": "97b97ff49331703820e59e477e48dbb07d448ac78ed5c49f5d75108a95a7f230",
       "transport": "BLE (Switch 2 Pro Controller)"
     }
   }
