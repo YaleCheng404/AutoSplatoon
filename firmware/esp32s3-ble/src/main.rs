@@ -24,15 +24,21 @@ fn uart_init() {
     cfg.stop_bits = sys::uart_stop_bits_t_UART_STOP_BITS_1;
     cfg.flow_ctrl = sys::uart_hw_flowcontrol_t_UART_HW_FLOWCTRL_DISABLE;
     unsafe {
-        sys::uart_param_config(UART_PORT, &cfg);
-        sys::uart_set_pin(
-            UART_PORT,
-            sys::UART_PIN_NO_CHANGE,
-            sys::UART_PIN_NO_CHANGE,
-            sys::UART_PIN_NO_CHANGE,
-            sys::UART_PIN_NO_CHANGE,
+        assert_eq!(
+            sys::uart_driver_install(UART_PORT, 512, 512, 0, ptr::null_mut(), 0),
+            sys::ESP_OK
         );
-        sys::uart_driver_install(UART_PORT, 512, 512, 0, ptr::null_mut(), 0);
+        assert_eq!(sys::uart_param_config(UART_PORT, &cfg), sys::ESP_OK);
+        assert_eq!(
+            sys::uart_set_pin(
+                UART_PORT,
+                43,
+                44,
+                sys::UART_PIN_NO_CHANGE,
+                sys::UART_PIN_NO_CHANGE,
+            ),
+            sys::ESP_OK
+        );
     }
 }
 

@@ -25,3 +25,7 @@ embuild = "0.33"
 
 [package.metadata.esp-idf-sys]
 esp_idf_version = "v5.5.7"
+
+[[package.metadata.esp-idf-sys.extra_components]]
+component_dirs = ["components/bt_defaults"]
+bindings_header = "components/bt_defaults/include/bt_defaults.h"

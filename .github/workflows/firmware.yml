@@ -82,13 +82,32 @@ jobs:
           export ESP_IDF_SDKCONFIG_DEFAULTS="sdkconfig.defaults;/tmp/ci-partitions.defaults"
           cargo build --release
           mkdir -p ../../firmware-out
+          BOOTLOADER_ARG=()
+          BOOTLOADER_BIN="$(find "target/${{ matrix.target }}/release/build" -path "*/out/build/bootloader/bootloader.bin" 2>/dev/null | head -n 1 || true)"
+          if [ -n "${BOOTLOADER_BIN}" ]; then
+            echo "Using ESP-IDF bootloader: ${BOOTLOADER_BIN}"
+            BOOTLOADER_ARG=(--bootloader "${BOOTLOADER_BIN}")
+          fi
           espflash save-image \
             --chip "${{ matrix.chip }}" \
             --merge \
             --flash-size 4mb \
             --partition-table partitions.csv \
+            "${BOOTLOADER_ARG[@]}" \
             "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" \
             "../../firmware-out/${{ matrix.bin_name }}.bin"
+          python3 - "../../firmware-out/${{ matrix.bin_name }}.bin" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          data = p.read_bytes()
+          end = len(data)
+          while end > 0 and data[end - 1] == 0xFF:
+              end -= 1
+          aligned = ((end + 4095) // 4096) * 4096
+          assert aligned >= 65536 and aligned <= len(data), f"unexpected trimmed size {aligned}"
+          p.write_bytes(data[:aligned])
+          print(f"Trimmed {p.name}: {len(data)} -> {aligned} bytes")
+          PY
           cd ../../firmware-out
           sha256sum "${{ matrix.bin_name }}.bin" > "${{ matrix.bin_name }}.sha256"
           ls -lh

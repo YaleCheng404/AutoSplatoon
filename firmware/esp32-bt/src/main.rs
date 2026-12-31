@@ -95,8 +95,8 @@ fn generate_nintendo_mac() -> [u8; 6] {
         let r = sys::esp_random();
         mac[3] = (r & 0xff) as u8;
         mac[4] = ((r >> 8) & 0xff) as u8;
-        // Keep unicast + Nintendo OUI range.
-        mac[5] = ((r >> 16) & 0xff) as u8;
+        // Keep unicast + Nintendo OUI range and reserve low 2 bits for ESP_MAC_BT (+2).
+        mac[5] = ((r >> 16) as u8) & 0xfc;
     }
     mac
 }
@@ -125,15 +125,21 @@ fn uart_init() {
     cfg.stop_bits = sys::uart_stop_bits_t_UART_STOP_BITS_1;
     cfg.flow_ctrl = sys::uart_hw_flowcontrol_t_UART_HW_FLOWCTRL_DISABLE;
     unsafe {
-        sys::uart_param_config(UART_PORT, &cfg);
-        sys::uart_set_pin(
-            UART_PORT,
-            sys::UART_PIN_NO_CHANGE,
-            sys::UART_PIN_NO_CHANGE,
-            sys::UART_PIN_NO_CHANGE,
-            sys::UART_PIN_NO_CHANGE,
+        assert_eq!(
+            sys::uart_driver_install(UART_PORT, 512, 512, 0, ptr::null_mut(), 0),
+            sys::ESP_OK
         );
-        sys::uart_driver_install(UART_PORT, 512, 512, 0, ptr::null_mut(), 0);
+        assert_eq!(sys::uart_param_config(UART_PORT, &cfg), sys::ESP_OK);
+        assert_eq!(
+            sys::uart_set_pin(
+                UART_PORT,
+                1,
+                3,
+                sys::UART_PIN_NO_CHANGE,
+                sys::UART_PIN_NO_CHANGE,
+            ),
+            sys::ESP_OK
+        );
     }
 }
 
@@ -308,22 +314,16 @@ unsafe extern "C" fn hidd_cb(
     }
 }
 
-fn bt_init(bt_mac: [u8; 6]) {
+fn bt_init(base_mac: [u8; 6]) {
     unsafe {
-        let _ = sys::esp_base_mac_addr_set(bt_mac.as_ptr());
+        let _ = sys::esp_base_mac_addr_set(base_mac.as_ptr());
+        let mut actual = [0u8; 6];
+        if sys::esp_read_mac(actual.as_mut_ptr(), sys::esp_mac_type_t_ESP_MAC_BT) == sys::ESP_OK {
+            *BT_MAC.lock().unwrap() = actual;
+        }
         let _ = sys::esp_bt_controller_mem_release(sys::esp_bt_mode_t_ESP_BT_MODE_BLE);
 
-        let mut cfg: sys::esp_bt_controller_config_t = std::mem::zeroed();
-        cfg.controller_task_stack_size = sys::ESP_TASK_BT_CONTROLLER_STACK as u16;
-        cfg.controller_task_prio = sys::ESP_TASK_BT_CONTROLLER_PRIO as u8;
-        cfg.hci_uart_no = 1;
-        cfg.hci_uart_baudrate = 921_600;
-        cfg.normal_adv_size = 200;
-        cfg.send_adv_reserved_size = 1000;
-        cfg.mode = sys::esp_bt_mode_t_ESP_BT_MODE_CLASSIC_BT as u8;
-        cfg.bt_max_acl_conn = 2;
-        cfg.enc_key_sz_min = 7;
-        cfg.magic = sys::ESP_BT_CONTROLLER_CONFIG_MAGIC_VAL;
+        let mut cfg = sys::autosplatoon_bt_controller_config_default();
         assert_eq!(sys::esp_bt_controller_init(&mut cfg), sys::ESP_OK);
         assert_eq!(
             sys::esp_bt_controller_enable(sys::esp_bt_mode_t_ESP_BT_MODE_CLASSIC_BT),
@@ -438,15 +438,14 @@ fn spawn_hid_task() {
 fn main() {
     sys::link_patches();
     nvs_init();
-
-    let bt_mac = load_or_create_bt_mac();
-    *BT_MAC.lock().unwrap() = bt_mac;
-
     uart_init();
     boot_button_init();
-    bt_init(bt_mac);
-
     spawn_uart_task();
+
+    let base_mac = load_or_create_bt_mac();
+    *BT_MAC.lock().unwrap() = base_mac;
+    bt_init(base_mac);
+
     spawn_hid_task();
 
     // Monitor BOOT (GPIO 0): hold for 3 seconds to clear Bluetooth bonds & rotate MAC.
