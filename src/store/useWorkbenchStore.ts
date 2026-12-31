@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { api, decodeBitmapB64 } from "../lib/tauri";
-import { isTauriRuntime } from "../lib/window";
 import {
   CANVAS_WIDTH,
   type AppSettings,
@@ -154,7 +153,28 @@ interface WorkbenchStore {
   handleFlashProgress: (p: FlashProgressPayload) => void;
 }
 
-export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
+type StrokeDelta = Array<{ idx: number; prev: 0 | 255 | null; next: 0 | 255 | null }>;
+
+export const useWorkbenchStore = create<WorkbenchStore>((set, get) => {
+  const applyEditMap = (
+    nextMap: Map<number, 0 | 255>,
+    undoStack: StrokeDelta[],
+    redoStack: StrokeDelta[],
+  ) => {
+    const s = get();
+    set({
+      editMap: nextMap,
+      undoStack,
+      redoStack,
+      finalBitmap: mergeEditsMap(s.baseBitmap, nextMap),
+    });
+    void api
+      .recomputePlan(mapToPixelEdits(nextMap), s.startRow, s.startCol, s.intervalMs, s.saveWhenFinished)
+      .then((planSummary) => set({ planSummary }))
+      .catch(() => {});
+  };
+
+  return {
   settings: {
     theme: "system",
     language: "system",
@@ -232,35 +252,6 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       guideModalOpen: !settings.guideSeen,
     });
     await get().refreshPorts();
-
-    if (import.meta.env.DEV && !isTauriRuntime()) {
-      const { getDevDemoParams } = await import("../lib/devPreview");
-      const params = getDevDemoParams();
-      if (params.demo && params.demo !== "gallery") {
-        await get().loadSample("squid-party");
-        if (params.demo === "split") {
-          set({ viewMode: "split", splitOrientation: "vertical" });
-        } else if (params.demo === "manual") {
-          set({ manualModalOpen: true });
-        } else if (params.demo === "flash") {
-          set({
-            flashModalOpen: true,
-            inspectorTab: "hardware",
-          });
-        } else if (params.demo === "guide") {
-          set({ guideModalOpen: true });
-        }
-      } else if (params.demo === "gallery") {
-        set({
-          loadedImage: null,
-          inspectorOpen: false,
-          guideModalOpen: false,
-        });
-      }
-      if (params.tab) {
-        set({ inspectorTab: params.tab, inspectorOpen: true });
-      }
-    }
   },
 
   async updateSettings(patch) {
@@ -441,17 +432,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       if (c.next === null) nextMap.delete(c.idx);
       else nextMap.set(c.idx, c.next);
     }
-    const nextBitmap = mergeEditsMap(s.baseBitmap, nextMap);
-    set({
-      editMap: nextMap,
-      undoStack: [...s.undoStack.slice(-49), changes],
-      redoStack: [],
-      finalBitmap: nextBitmap,
-    });
-    void api
-      .recomputePlan(mapToPixelEdits(nextMap), s.startRow, s.startCol, s.intervalMs, s.saveWhenFinished)
-      .then((planSummary) => set({ planSummary }))
-      .catch(() => {});
+    applyEditMap(nextMap, [...s.undoStack.slice(-49), changes], []);
   },
 
   undoEdit() {
@@ -463,17 +444,7 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       if (c.prev === null) nextMap.delete(c.idx);
       else nextMap.set(c.idx, c.prev);
     }
-    const nextBitmap = mergeEditsMap(s.baseBitmap, nextMap);
-    set({
-      editMap: nextMap,
-      undoStack: s.undoStack.slice(0, -1),
-      redoStack: [...s.redoStack, last],
-      finalBitmap: nextBitmap,
-    });
-    void api
-      .recomputePlan(mapToPixelEdits(nextMap), s.startRow, s.startCol, s.intervalMs, s.saveWhenFinished)
-      .then((planSummary) => set({ planSummary }))
-      .catch(() => {});
+    applyEditMap(nextMap, s.undoStack.slice(0, -1), [...s.redoStack, last]);
   },
 
   redoEdit() {
@@ -485,35 +456,15 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       if (c.next === null) nextMap.delete(c.idx);
       else nextMap.set(c.idx, c.next);
     }
-    const nextBitmap = mergeEditsMap(s.baseBitmap, nextMap);
-    set({
-      editMap: nextMap,
-      undoStack: [...s.undoStack, next],
-      redoStack: s.redoStack.slice(0, -1),
-      finalBitmap: nextBitmap,
-    });
-    void api
-      .recomputePlan(mapToPixelEdits(nextMap), s.startRow, s.startCol, s.intervalMs, s.saveWhenFinished)
-      .then((planSummary) => set({ planSummary }))
-      .catch(() => {});
+    applyEditMap(nextMap, [...s.undoStack, next], s.redoStack.slice(0, -1));
   },
 
   clearAllEdits() {
     const s = get();
     if (s.editMap.size === 0) return;
-    const changes: Array<{ idx: number; prev: 0 | 255 | null; next: 0 | 255 | null }> = [];
+    const changes: StrokeDelta = [];
     s.editMap.forEach((val, idx) => changes.push({ idx, prev: val, next: null }));
-    const nextMap = new Map<number, 0 | 255>();
-    set({
-      editMap: nextMap,
-      undoStack: [...s.undoStack.slice(-49), changes],
-      redoStack: [],
-      finalBitmap: s.baseBitmap ? new Uint8Array(s.baseBitmap) : null,
-    });
-    void api
-      .recomputePlan([], s.startRow, s.startCol, s.intervalMs, s.saveWhenFinished)
-      .then((planSummary) => set({ planSummary }))
-      .catch(() => {});
+    applyEditMap(new Map<number, 0 | 255>(), [...s.undoStack.slice(-49), changes], []);
   },
 
   setDrawingParams(patch) {
@@ -643,4 +594,5 @@ export const useWorkbenchStore = create<WorkbenchStore>((set, get) => ({
       flashError: p.error ?? null,
     }));
   },
-}));
+  };
+});

@@ -312,20 +312,14 @@ export function CanvasWorkbench() {
     });
   };
 
-  const presetLabel = () => {
-    switch (options.preset) {
-      case "inkXDog":
-        return t.presetInkXDog;
-      case "threshold":
-        return t.presetThreshold;
-      case "atkinson":
-        return t.presetAtkinson;
-      case "halftone":
-        return t.presetHalftone;
-      default:
-        return t.presetLineArt;
-    }
+  const presetLabels: Record<string, string> = {
+    lineArt: t.presetLineArt,
+    inkXDog: t.presetInkXDog,
+    threshold: t.presetThreshold,
+    atkinson: t.presetAtkinson,
+    halftone: t.presetHalftone,
   };
+  const presetLabel = () => presetLabels[options.preset] ?? t.presetLineArt;
 
   const renderPreviewFrame = (compact = false) => {
     const isFixedZoom = zoomPreset !== "fit" && !compact;

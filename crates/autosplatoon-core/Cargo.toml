@@ -9,8 +9,6 @@ description = "Pure-Rust image processing, Switch Pro Controller serial protocol
 
 [dependencies]
 autosplatoon-protocol = { path = "../autosplatoon-protocol" }
-base64 = "0.23"
-crc = "3.4"
 espflash = { version = "4.7", default-features = false, features = ["serialport"] }
 hex = "0.4"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "webp", "tiff", "pnm", "gif"] }

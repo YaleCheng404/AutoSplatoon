@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { UploadCloud } from "lucide-react";
+import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { HeaderBar } from "./components/HeaderBar";
 import { SampleGallery } from "./components/SampleGallery";
@@ -11,7 +12,6 @@ import { FlashFirmwareModal } from "./components/FlashFirmwareModal";
 import { QuickGuideModal } from "./components/QuickGuideModal";
 import { useWorkbenchStore } from "./store/useWorkbenchStore";
 import { api } from "./lib/tauri";
-import { isTauriRuntime } from "./lib/window";
 import { formatText, getDict, resolveLanguage } from "./i18n";
 
 export default function App() {
@@ -44,7 +44,7 @@ export default function App() {
     void api.onDrawingState(handleDrawingState).then((u) => unsubs.push(u));
     void api.onFlashProgress(handleFlashProgress).then((u) => unsubs.push(u));
 
-    if (isTauriRuntime()) {
+    if (isTauri()) {
       void getCurrentWebview()
         .onDragDropEvent(async (event) => {
           if (event.payload.type === "enter" || event.payload.type === "over") {
@@ -100,7 +100,7 @@ export default function App() {
     return () => mq.removeEventListener("change", apply);
   }, [settings.theme, settings.reduceMotion, lang]);
 
-  // Global keyboard shortcuts (instant, zero animation per motion-craft.md)
+  // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;

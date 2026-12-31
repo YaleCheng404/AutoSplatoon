@@ -17,16 +17,9 @@ import {
   X,
 } from "lucide-react";
 import { useWorkbenchStore } from "../store/useWorkbenchStore";
+import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "../lib/tauri";
-import {
-  closeWindow,
-  getIsMaximized,
-  isTauriRuntime,
-  minimizeWindow,
-  startWindowDragging,
-  subscribeWindowResize,
-  toggleMaximizeWindow,
-} from "../lib/window";
 import type { LanguagePreference, ThemePreference } from "../lib/types";
 import { formatText, getDict, resolveLanguage } from "../i18n";
 
@@ -54,7 +47,7 @@ export function HeaderBar() {
   const lang = resolveLanguage(settings.language);
   const t = getDict(lang);
   const isDrawing = drawingState === "running" || drawingState === "paused";
-  const inTauri = isTauriRuntime();
+  const inTauri = isTauri();
 
   const [importOpen, setImportOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -85,13 +78,14 @@ export function HeaderBar() {
   useEffect(() => {
     if (!inTauri) return;
     let unsub: (() => void) | undefined;
+    const win = getCurrentWindow();
     const syncMax = () => {
-      void getIsMaximized().then(setMaximized);
+      void win.isMaximized().then(setMaximized).catch(() => {});
     };
     syncMax();
-    void subscribeWindowResize(syncMax).then((u) => {
+    void win.onResized(syncMax).then((u) => {
       unsub = u;
-    });
+    }).catch(() => {});
     return () => unsub?.();
   }, [inTauri]);
 
@@ -100,10 +94,10 @@ export function HeaderBar() {
     const target = e.target as HTMLElement | null;
     if (target?.closest("button, input, select, a, [data-no-drag]")) return;
     if (e.detail === 2) {
-      void toggleMaximizeWindow();
+      void getCurrentWindow().toggleMaximize().catch(() => {});
       return;
     }
-    void startWindowDragging();
+    void getCurrentWindow().startDragging().catch(() => {});
   };
 
   const handleImportFile = async () => {
@@ -131,11 +125,12 @@ export function HeaderBar() {
     }
   };
 
-  const sampleTitle = (id: string) => {
-    if (id === "squid-party") return t.sampleSquidPartyTitle;
-    if (id === "ink-party") return t.sampleInkPartyTitle;
-    return t.sampleControllerLinesTitle;
+  const sampleTitles: Record<string, string> = {
+    "squid-party": t.sampleSquidPartyTitle,
+    "ink-party": t.sampleInkPartyTitle,
+    "controller-lines": t.sampleControllerLinesTitle,
   };
+  const sampleTitle = (id: string) => sampleTitles[id] ?? t.sampleControllerLinesTitle;
 
   const pillDotColor = serial.error
     ? "var(--magenta)"
@@ -498,7 +493,7 @@ export function HeaderBar() {
         >
           <button
             type="button"
-            onClick={() => void minimizeWindow()}
+            onClick={() => void getCurrentWindow().minimize().catch(() => {})}
             className="win-ctrl-btn"
             aria-label={t.windowMinimize}
             title={t.windowMinimize}
@@ -507,7 +502,7 @@ export function HeaderBar() {
           </button>
           <button
             type="button"
-            onClick={() => void toggleMaximizeWindow()}
+            onClick={() => void getCurrentWindow().toggleMaximize().catch(() => {})}
             className="win-ctrl-btn"
             aria-label={maximized ? t.windowRestore : t.windowMaximize}
             title={maximized ? t.windowRestore : t.windowMaximize}
@@ -520,7 +515,7 @@ export function HeaderBar() {
           </button>
           <button
             type="button"
-            onClick={() => void closeWindow()}
+            onClick={() => void getCurrentWindow().close().catch(() => {})}
             className="win-ctrl-btn is-close"
             aria-label={t.windowClose}
             title={t.windowClose}

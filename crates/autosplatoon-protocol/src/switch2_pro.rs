@@ -51,63 +51,24 @@ fn axis_y(raw: u8) -> f32 {
 
 impl Switch2InputState {
     pub fn from_controller_input(input: &ControllerInput) -> Self {
-        let mut lo = 0u16;
-        if input.a {
-            lo |= S2_BTN_A;
-        }
-        if input.b {
-            lo |= S2_BTN_B;
-        }
-        if input.x {
-            lo |= S2_BTN_X;
-        }
-        if input.y {
-            lo |= S2_BTN_Y;
-        }
-        if input.l {
-            lo |= S2_BTN_L;
-        }
-        if input.r {
-            lo |= S2_BTN_R;
-        }
-        if input.zl {
-            lo |= S2_BTN_ZL;
-        }
-        if input.zr {
-            lo |= S2_BTN_ZR;
-        }
-        if input.minus {
-            lo |= S2_BTN_MINUS;
-        }
-        if input.plus {
-            lo |= S2_BTN_PLUS;
-        }
-        if input.lstick {
-            lo |= S2_BTN_LSTICK;
-        }
-        if input.rstick {
-            lo |= S2_BTN_RSTICK;
-        }
-        if input.home {
-            lo |= S2_BTN_HOME;
-        }
-        if input.capture {
-            lo |= S2_BTN_CAPTURE;
-        }
-
-        let mut hi = 0u8;
-        if input.dpad_up {
-            hi |= S2_DPAD_UP;
-        }
-        if input.dpad_down {
-            hi |= S2_DPAD_DOWN;
-        }
-        if input.dpad_left {
-            hi |= S2_DPAD_LEFT;
-        }
-        if input.dpad_right {
-            hi |= S2_DPAD_RIGHT;
-        }
+        let lo = u16::from(input.a)
+            | (u16::from(input.b) << 1)
+            | (u16::from(input.x) << 2)
+            | (u16::from(input.y) << 3)
+            | (u16::from(input.l) << 4)
+            | (u16::from(input.r) << 5)
+            | (u16::from(input.zl) << 6)
+            | (u16::from(input.zr) << 7)
+            | (u16::from(input.minus) << 8)
+            | (u16::from(input.plus) << 9)
+            | (u16::from(input.lstick) << 10)
+            | (u16::from(input.rstick) << 11)
+            | (u16::from(input.home) << 12)
+            | (u16::from(input.capture) << 13);
+        let hi = u8::from(input.dpad_up)
+            | (u8::from(input.dpad_down) << 1)
+            | (u8::from(input.dpad_left) << 2)
+            | (u8::from(input.dpad_right) << 3);
 
         Self {
             buttons_lo: lo,

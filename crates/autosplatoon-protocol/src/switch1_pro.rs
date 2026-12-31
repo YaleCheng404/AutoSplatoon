@@ -27,21 +27,21 @@ pub struct SubcommandOutcome {
 
 /// Fill the standard 11-byte header shared by input reports `0x30` and `0x21`.
 fn fill_standard_header(dst: &mut [u8], timer: u8, input: &ControllerInput) {
-    let but1 = (u8::from(input.y) << 0)
+    let but1 = u8::from(input.y)
         | (u8::from(input.x) << 1)
         | (u8::from(input.b) << 2)
         | (u8::from(input.a) << 3)
         | (u8::from(input.r) << 6)
         | (u8::from(input.zr) << 7);
 
-    let but2 = (u8::from(input.minus) << 0)
+    let but2 = u8::from(input.minus)
         | (u8::from(input.plus) << 1)
         | (u8::from(input.rstick) << 2)
         | (u8::from(input.lstick) << 3)
         | (u8::from(input.home) << 4)
         | (u8::from(input.capture) << 5);
 
-    let but3 = (u8::from(input.dpad_down) << 0)
+    let but3 = u8::from(input.dpad_down)
         | (u8::from(input.dpad_up) << 1)
         | (u8::from(input.dpad_right) << 2)
         | (u8::from(input.dpad_left) << 3)
@@ -104,11 +104,7 @@ fn build_spi_reply(
     req_len: u8,
 ) -> [u8; 48] {
     let mut r = base_reply_21(timer, input, 0x90, 0x10);
-    let addr_bytes = addr.to_le_bytes();
-    r[14] = addr_bytes[0];
-    r[15] = addr_bytes[1];
-    r[16] = addr_bytes[2];
-    r[17] = addr_bytes[3];
+    r[14..18].copy_from_slice(&addr.to_le_bytes());
 
     let max_payload = 29usize;
     let clamped_len = (req_len as usize).min(max_payload);
@@ -234,11 +230,6 @@ pub fn handle_output_report(
                 host_stopped: false,
             })
         }
-        0x03 => Some(SubcommandOutcome {
-            reply: base_reply_21(timer, input, 0x80, 0x03),
-            mark_paired: false,
-            host_stopped: false,
-        }),
         0x04 => {
             let mut r = base_reply_21(timer, input, 0x83, 0x04);
             r[22] = 0x2c;
@@ -260,11 +251,6 @@ pub fn handle_output_report(
                 host_stopped: state == 0,
             })
         }
-        0x08 => Some(SubcommandOutcome {
-            reply: base_reply_21(timer, input, 0x80, 0x08),
-            mark_paired: false,
-            host_stopped: false,
-        }),
         0x10 => {
             if data.len() < 14 {
                 return None;
@@ -290,24 +276,9 @@ pub fn handle_output_report(
                 host_stopped: false,
             })
         }
-        0x22 => Some(SubcommandOutcome {
-            reply: base_reply_21(timer, input, 0x80, 0x22),
-            mark_paired: false,
-            host_stopped: false,
-        }),
         0x30 => Some(SubcommandOutcome {
             reply: base_reply_21(timer, input, 0x80, 0x30),
             mark_paired: true,
-            host_stopped: false,
-        }),
-        0x40 => Some(SubcommandOutcome {
-            reply: base_reply_21(timer, input, 0x80, 0x40),
-            mark_paired: false,
-            host_stopped: false,
-        }),
-        0x48 => Some(SubcommandOutcome {
-            reply: base_reply_21(timer, input, 0x80, 0x48),
-            mark_paired: false,
             host_stopped: false,
         }),
         other => Some(SubcommandOutcome {

@@ -64,11 +64,9 @@ impl AppState {
                 column,
                 elapsed_ms,
             } => {
-                let percent = if total_frames == 0 {
-                    100
-                } else {
-                    ((current_frame * 100) / total_frames).min(100) as u8
-                };
+                let percent = (current_frame * 100)
+                    .checked_div(total_frames)
+                    .map_or(100, |p| p.min(100) as u8);
                 let _ = player_app.emit(
                     "drawing:progress",
                     DrawingProgressPayload {
@@ -125,12 +123,7 @@ impl AppState {
                 }
                 let _ = serial_app.emit("serial:state", snapshot);
             }
-            SerialEvent::HidLost => {
-                if player_for_serial.is_running() {
-                    player_for_serial.stop();
-                }
-            }
-            SerialEvent::Failed(_) => {
+            SerialEvent::HidLost | SerialEvent::Failed(_) => {
                 if player_for_serial.is_running() {
                     player_for_serial.stop();
                 }

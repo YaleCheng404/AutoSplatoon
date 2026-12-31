@@ -200,16 +200,6 @@ body,
   background-size: 18px 18px;
 }
 
-.turf-accent-band {
-  background-image: repeating-linear-gradient(
-    -35deg,
-    var(--turf-stripe) 0px,
-    var(--turf-stripe) 8px,
-    transparent 8px,
-    transparent 20px
-  );
-}
-
 .turf-drop-band {
   background-image: repeating-linear-gradient(
     -38deg,
@@ -244,10 +234,6 @@ body,
 
 .font-mono-num {
   font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
@@ -316,20 +302,6 @@ body,
 
 .ceramic-btn-lime:active:not(:disabled) {
   transform: scale(0.96);
-}
-
-.ceramic-btn-ink {
-  background-color: var(--text-primary);
-  border-color: var(--text-primary);
-  color: var(--bg-surface);
-  font-weight: 600;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .ceramic-btn-ink:hover:not(:disabled) {
-    opacity: 0.9;
-    transform: translateY(-1px);
-  }
 }
 
 .ceramic-btn-magenta {

@@ -32,6 +32,6 @@ SHA-256 digests for all source and output PNGs are in [examples/examples.json](e
 
 ## Artwork credits
 
-The UI and sample images use Mzyy94's Slidoon squid and splatter artwork, Openclipart's Ink Splash (`3070260` / `oksmith`), Zacksly's Switch icons, and Delapouite's paint roller. Sources, licenses, edits, and checksums are listed in [licenses/ARTWORK.json](../../licenses/ARTWORK.json) and [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md).
+The UI and sample images use Mzyy94's Slidoon squid and splatter artwork, Openclipart's Ink Splash (`3070260` / `oksmith`), and Zacksly's Switch icons. Sources, licenses, edits, and checksums are listed in [licenses/ARTWORK.json](../../licenses/ARTWORK.json) and [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md).
 
 Splatoon characters belong to Nintendo.

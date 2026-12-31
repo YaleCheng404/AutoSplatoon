@@ -1,6 +1,6 @@
 import { Pause, Play, Square } from "lucide-react";
 import { useWorkbenchStore } from "../store/useWorkbenchStore";
-import { formatText, getDict, resolveLanguage } from "../i18n";
+import { formatSerialStatus, formatText, getDict, resolveLanguage } from "../i18n";
 
 function formatDuration(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -50,46 +50,6 @@ export function TaskStrip() {
         : serial.ready
           ? "var(--status-warn)"
           : "var(--text-muted)";
-
-  const serialMessage = () => {
-    const detail = serial.statusDetail ?? serial.error ?? "";
-    switch (serial.statusCode) {
-      case "restarting":
-        return t.serialRestarting;
-      case "connecting":
-        return t.serialConnecting;
-      case "connecting_no_reset":
-        return t.serialConnectingNoReset;
-      case "ready":
-        return t.serialReady;
-      case "ready_no_reset":
-        return t.serialReadyNoReset;
-      case "hid_active":
-        return t.serialHidActive;
-      case "waiting_pair":
-        return t.serialWaitingPair;
-      case "hid_lost":
-        return t.serialHidLost;
-      case "timeout":
-        return t.serialTimeout;
-      case "timeout_no_reset":
-        return t.serialTimeoutNoReset;
-      case "packet_rejected":
-        return t.serialPacketRejected;
-      case "open_failed":
-        return formatText(t.serialOpenFailed, { detail });
-      case "reset_failed":
-        return formatText(t.serialResetFailed, { detail });
-      case "reset_release_failed":
-        return formatText(t.serialResetReleaseFailed, { detail });
-      case "write_failed":
-        return formatText(t.serialWriteFailed, { detail });
-      case "serial_error":
-        return formatText(t.serialError, { detail });
-      default:
-        return t.serialDisconnected;
-    }
-  };
 
   const taskStateText = () => {
     if (isRunning && drawingProgress) {
@@ -149,7 +109,7 @@ export function TaskStrip() {
               className={`h-2 w-2 rounded-full ${serial.connecting ? "led-breath" : ""}`}
               style={{ backgroundColor: lampColor }}
             />
-            <span className="max-w-[180px] truncate">{serialMessage()}</span>
+            <span className="max-w-[180px] truncate">{formatSerialStatus(serial, t)}</span>
           </button>
         )}
 

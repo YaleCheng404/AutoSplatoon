@@ -21,6 +21,5 @@ AutoSplatoon is distributed under GPL-3.0; see [LICENSE](../LICENSE).
 | Squid and ink artwork | [Slidoon by Mzyy94](https://github.com/mzyy94/Slidoon) | CC BY-SA 4.0 |
 | Ink Splash | [3070260, uploaded by oksmith](https://openclipart.org/detail/298859/ink-splash) | CC0 1.0 |
 | Controller artwork and button prompts | [Zacksly](https://zacksly.itch.io/switch-button-icons-and-controls) | CC BY 3.0 |
-| Paint Roller | [Delapouite, Game-icons.net](https://game-icons.net/1x1/delapouite/paint-roller.html) | CC BY 3.0 |
 
 See [ARTWORK.json](ARTWORK.json) for file-level artwork credits, checksums, and modification notices. Splatoon and Nintendo Switch are marks of Nintendo.

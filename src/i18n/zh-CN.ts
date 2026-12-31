@@ -1,5 +1,4 @@
 export const zhCN = {
-  appSubtitle: "广场涂鸦工具",
   importImage: "导入图片",
   importFromFile: "从文件选择…",
   samples: "示例图",

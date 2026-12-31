@@ -15,7 +15,7 @@ import {
 import { useWorkbenchStore } from "../store/useWorkbenchStore";
 import { api } from "../lib/tauri";
 import type { Preset } from "../lib/types";
-import { formatText, getDict, resolveLanguage } from "../i18n";
+import { formatSerialStatus, getDict, resolveLanguage } from "../i18n";
 
 interface DualSliderProps {
   label: string;
@@ -175,46 +175,6 @@ export function InspectorPanel() {
         : serial.ready
           ? "var(--status-warn)"
           : "var(--text-muted)";
-
-  const serialStatusText = () => {
-    const detail = serial.statusDetail ?? serial.error ?? "";
-    switch (serial.statusCode) {
-      case "restarting":
-        return t.serialRestarting;
-      case "connecting":
-        return t.serialConnecting;
-      case "connecting_no_reset":
-        return t.serialConnectingNoReset;
-      case "ready":
-        return t.serialReady;
-      case "ready_no_reset":
-        return t.serialReadyNoReset;
-      case "hid_active":
-        return t.serialHidActive;
-      case "waiting_pair":
-        return t.serialWaitingPair;
-      case "hid_lost":
-        return t.serialHidLost;
-      case "timeout":
-        return t.serialTimeout;
-      case "timeout_no_reset":
-        return t.serialTimeoutNoReset;
-      case "packet_rejected":
-        return t.serialPacketRejected;
-      case "open_failed":
-        return formatText(t.serialOpenFailed, { detail });
-      case "reset_failed":
-        return formatText(t.serialResetFailed, { detail });
-      case "reset_release_failed":
-        return formatText(t.serialResetReleaseFailed, { detail });
-      case "write_failed":
-        return formatText(t.serialWriteFailed, { detail });
-      case "serial_error":
-        return formatText(t.serialError, { detail });
-      default:
-        return t.serialDisconnected;
-    }
-  };
 
   return (
     <aside
@@ -512,7 +472,7 @@ export function InspectorPanel() {
               />
               <div className="min-w-0">
                 <div className="text-[12.5px] font-semibold" style={{ color: "var(--text-primary)" }}>
-                  {serialStatusText()}
+                  {formatSerialStatus(serial, t)}
                 </div>
                 <div className="mt-0.5 text-[11.5px]" style={{ color: "var(--text-muted)" }}>
                   {t.sectionDevice}

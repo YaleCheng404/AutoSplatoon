@@ -32,6 +32,6 @@
 
 ## 素材署名
 
-界面与示例图使用了 Mzyy94 的 Slidoon 鱿鱼和墨迹素材、Openclipart 的 Ink Splash（`3070260` / `oksmith`）、Zacksly 的 Switch 图标以及 Delapouite 的滚筒图标。逐文件来源、许可、改动和校验值见 [licenses/ARTWORK.json](../../licenses/ARTWORK.json) 和 [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md)。
+界面与示例图使用了 Mzyy94 的 Slidoon 鱿鱼和墨迹素材、Openclipart 的 Ink Splash（`3070260` / `oksmith`）以及 Zacksly 的 Switch 图标。逐文件来源、许可、改动和校验值见 [licenses/ARTWORK.json](../../licenses/ARTWORK.json) 和 [licenses/THIRD_PARTY.md](../../licenses/THIRD_PARTY.md)。
 
 Splatoon 角色版权归 Nintendo 所有。

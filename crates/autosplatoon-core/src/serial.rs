@@ -243,28 +243,12 @@ pub fn list_serial_ports() -> Vec<SerialPortInfo> {
         .into_iter()
         .map(|p| {
             let description = match p.port_type {
-                serialport::SerialPortType::UsbPort(info) => {
-                    let mut parts = Vec::new();
-                    if let Some(prod) = info.product {
-                        let t = prod.trim();
-                        if !t.is_empty() {
-                            parts.push(t.to_string());
-                        }
-                    }
-                    if parts.is_empty() {
-                        if let Some(mfg) = info.manufacturer {
-                            let t = mfg.trim();
-                            if !t.is_empty() {
-                                parts.push(t.to_string());
-                            }
-                        }
-                    }
-                    if parts.is_empty() {
-                        format!("USB {:04X}:{:04X}", info.vid, info.pid)
-                    } else {
-                        parts.join(" · ")
-                    }
-                }
+                serialport::SerialPortType::UsbPort(info) => [info.product, info.manufacturer]
+                    .into_iter()
+                    .flatten()
+                    .map(|s| s.trim().to_string())
+                    .find(|s| !s.is_empty())
+                    .unwrap_or_else(|| format!("USB {:04X}:{:04X}", info.vid, info.pid)),
                 serialport::SerialPortType::BluetoothPort => "Bluetooth Serial".into(),
                 serialport::SerialPortType::PciPort => "PCI Serial".into(),
                 serialport::SerialPortType::Unknown => "Serial Port".into(),

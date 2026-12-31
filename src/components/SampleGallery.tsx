@@ -19,17 +19,13 @@ export function SampleGallery() {
     }
   };
 
-  const titleFor = (id: string) => {
-    if (id === "squid-party") return t.sampleSquidPartyTitle;
-    if (id === "ink-party") return t.sampleInkPartyTitle;
-    return t.sampleControllerLinesTitle;
+  const sampleText: Record<string, { title: string; desc: string }> = {
+    "squid-party": { title: t.sampleSquidPartyTitle, desc: t.sampleSquidPartyDesc },
+    "ink-party": { title: t.sampleInkPartyTitle, desc: t.sampleInkPartyDesc },
+    "controller-lines": { title: t.sampleControllerLinesTitle, desc: t.sampleControllerLinesDesc },
   };
-
-  const descFor = (id: string) => {
-    if (id === "squid-party") return t.sampleSquidPartyDesc;
-    if (id === "ink-party") return t.sampleInkPartyDesc;
-    return t.sampleControllerLinesDesc;
-  };
+  const titleFor = (id: string) => (sampleText[id] ?? sampleText["controller-lines"]).title;
+  const descFor = (id: string) => (sampleText[id] ?? sampleText["controller-lines"]).desc;
 
   const featuredSample = samples.find((s) => s.id === "squid-party") ?? samples[0];
   const secondarySamples = samples.filter((s) => s.id !== featuredSample?.id).slice(0, 2);

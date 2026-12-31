@@ -1,7 +1,6 @@
 import type { TranslationDict } from "./zh-CN";
 
 export const en: TranslationDict = {
-  appSubtitle: "Plaza Post Tool",
   importImage: "Import image",
   importFromFile: "Choose file…",
   samples: "Samples",

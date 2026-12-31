@@ -24,7 +24,8 @@ fn wire_roundtrip_covers_buttons_dpad_and_neutral() {
     let neutral = decode_packet(controller_packet(NO_INPUT));
     assert_eq!(neutral, ControllerInput::neutral());
 
-    let cases: [(u64, fn(&ControllerInput) -> bool); 18] = [
+    type ButtonCheck = (u64, fn(&ControllerInput) -> bool);
+    let cases: [ButtonCheck; 18] = [
         (BTN_A, |i: &ControllerInput| i.a),
         (BTN_B, |i: &ControllerInput| i.b),
         (BTN_X, |i: &ControllerInput| i.x),

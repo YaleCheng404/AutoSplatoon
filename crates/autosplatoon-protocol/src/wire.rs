@@ -78,10 +78,7 @@ pub fn crc8_smbus(data: &[u8; 8]) -> u8 {
 
 /// Verify the CRC-8 byte of a 9-byte UARTSwitchCon packet.
 pub fn verify_packet(frame: &[u8; 9]) -> bool {
-    let payload: [u8; 8] = [
-        frame[0], frame[1], frame[2], frame[3], frame[4], frame[5], frame[6], frame[7],
-    ];
-    crc8_smbus(&payload) == frame[8]
+    CRC8_SMBUS.checksum(&frame[..8]) == frame[8]
 }
 
 /// Encode a controller action bitmask into the 9-byte UARTSwitchCon packet.
@@ -90,16 +87,9 @@ pub fn controller_packet(action: u64) -> [u8; 9] {
     let mut packet = [0u8; 9];
     packet[0] = ((action >> 8) & 0xff) as u8;
     packet[1] = (action & 0xff) as u8;
-    packet[2] = if dir < DPAD_MAP.len() {
-        DPAD_MAP[dir]
-    } else {
-        HAT_CENTER
-    };
+    packet[2] = DPAD_MAP.get(dir).copied().unwrap_or(HAT_CENTER);
     packet[3..7].fill(0x80);
-    let payload: [u8; 8] = [
-        packet[0], packet[1], packet[2], packet[3], packet[4], packet[5], packet[6], packet[7],
-    ];
-    packet[8] = crc8_smbus(&payload);
+    packet[8] = CRC8_SMBUS.checksum(&packet[..8]);
     packet
 }
 

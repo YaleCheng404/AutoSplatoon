@@ -165,20 +165,11 @@ pub fn decode_svg_image(bytes: &[u8]) -> Result<RgbaImage, SampleError> {
     let transform = Transform::from_scale(width as f32 / raw_w, height as f32 / raw_h);
     resvg::render(&tree, transform, &mut pixmap.as_mut());
 
-    // tiny-skia outputs premultiplied RGBA; convert back to straight RGBA for consistent compositing.
+    // tiny-skia outputs premultiplied RGBA; demultiply for consistent compositing.
     let mut out = RgbaImage::new(width, height);
     for (dst, src) in out.pixels_mut().zip(pixmap.pixels()) {
-        let a = src.alpha();
-        if a == 0 {
-            *dst = image::Rgba([0, 0, 0, 0]);
-        } else if a == 255 {
-            *dst = image::Rgba([src.red(), src.green(), src.blue(), 255]);
-        } else {
-            let r = ((src.red() as u16 * 255 + (a as u16 / 2)) / a as u16).min(255) as u8;
-            let g = ((src.green() as u16 * 255 + (a as u16 / 2)) / a as u16).min(255) as u8;
-            let b = ((src.blue() as u16 * 255 + (a as u16 / 2)) / a as u16).min(255) as u8;
-            *dst = image::Rgba([r, g, b, a]);
-        }
+        let c = src.demultiply();
+        *dst = image::Rgba([c.red(), c.green(), c.blue(), c.alpha()]);
     }
     Ok(out)
 }

@@ -123,15 +123,12 @@ impl UartSession {
                 self.buf_len = 0;
 
                 if verify_packet(&frame) {
-                    let payload = [
-                        frame[0], frame[1], frame[2], frame[3], frame[4], frame[5], frame[6],
-                        frame[7],
-                    ];
+                    let payload: &[u8; 8] = frame[..8].try_into().unwrap();
                     let input = match self.state {
                         SyncState::SyncedChocolate => {
-                            ControllerInput::from_chocolate_frame(&payload)
+                            ControllerInput::from_chocolate_frame(payload)
                         }
-                        SyncState::SyncedVanilla => ControllerInput::from_vanilla_frame(&payload),
+                        SyncState::SyncedVanilla => ControllerInput::from_vanilla_frame(payload),
                         _ => unreachable!(),
                     };
                     UartStep::Input(input)

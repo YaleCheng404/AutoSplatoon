@@ -15,7 +15,7 @@
     "license": "CC-BY-SA-4.0",
     "original_sha256": "f3b5701160b61dc02d6b418b7e9e19a1c061bb00e149003c17a004ecd4624dfd",
     "changes": "Removed external DTD and adapted the green body palette.",
-    "use": "Completion badge, flash heading and squid example"
+    "use": "Squid sample composition"
   },
   {
     "file": "squid-blue.svg",
@@ -33,7 +33,7 @@
     "license": "CC-BY-SA-4.0",
     "original_sha256": "6bbc90a207793bd378d67f7a375ba6c79f702413ee93a752aa1db57771e15646",
     "changes": "Removed external DTD and recolored the ink violet.",
-    "use": "Banner decoration and ink example"
+    "use": "Gallery decoration and ink example"
   },
   {
     "file": "ink-splash.svg",
@@ -151,14 +151,5 @@
     "original_sha256": "32cab388317647e3b5c56a464b7972fd396569fe172cfadba968b7403e37d387",
     "changes": "Recolored violet for the dialog heading.",
     "use": "Guide and controller dialog heading"
-  },
-  {
-    "file": "paint-roller.svg",
-    "source": "https://game-icons.net/1x1/delapouite/paint-roller.html",
-    "author": "Delapouite",
-    "license": "CC-BY-3.0",
-    "original_sha256": "cc4eaf15f7f7642f179a855a6df3d780191025798177f49da951e50681e70252",
-    "changes": "Recolored the black silhouette violet.",
-    "use": "Drawing-task heading"
   }
 ]

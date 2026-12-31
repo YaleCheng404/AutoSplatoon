@@ -153,6 +153,7 @@ pub async fn import_image_path(path: String, state: State<'_, AppState>) -> Resu
     store_loaded_image(&state, loaded, payload)
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn process_composition(
     transform: CompositionTransform,

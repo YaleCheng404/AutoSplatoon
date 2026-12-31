@@ -20,7 +20,7 @@ jobs:
   test-protocol:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Test shared protocol crate
         run: cargo test -p autosplatoon-protocol
@@ -47,9 +47,9 @@ jobs:
       image: ${{ matrix.image }}
       options: --user root
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Cache ESP-IDF and tools
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ${{ matrix.crate_dir }}/.embuild
@@ -112,7 +112,7 @@ jobs:
           sha256sum "${{ matrix.bin_name }}.bin" > "${{ matrix.bin_name }}.sha256"
           ls -lh
           cat "${{ matrix.bin_name }}.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: autosplatoon-firmware-${{ matrix.chip }}
           path: firmware-out/*
