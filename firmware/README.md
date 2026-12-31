@@ -4,8 +4,8 @@ AutoSplatoon builds and embeds two wireless Rust firmware images compiled with E
 
 | Target | Crate | Image | Size | SHA-256 | Wireless link | Consoles |
 | --- | --- | --- | --- | --- | --- | --- |
-| Original ESP32 | `firmware/esp32-bt` | `autosplatoon-esp32-bt.bin` | 4194304 bytes | `c0cad4e702a027786b388bff913c10fcb22f609fc9341793153a12a99e62a1ad` | Bluetooth Classic (BR/EDR) | Switch 1 and 2 |
-| ESP32-S3 | `firmware/esp32s3-ble` | `autosplatoon-esp32s3-ble.bin` | 4194304 bytes | `89017826cbb65d157a47b093d944804eb85de5ce3bc654385b817417c7b64efa` | BLE (`espp/switch2_pro` 1.6.1) | Switch 2 only |
+| Original ESP32 | `firmware/esp32-bt` | `autosplatoon-esp32-bt.bin` | 1089536 bytes | `ea64e0b12a715ea260bd7add38031dfcc73c9c22d84ff2a412166b65a082b9cf` | Bluetooth Classic (BR/EDR) | Switch 1 and 2 |
+| ESP32-S3 | `firmware/esp32s3-ble` | `autosplatoon-esp32s3-ble.bin` | 1085440 bytes | `532fcaa1a0dfe2545cfce776d53b33ed048f56b8cc500c114d5659e21745b8fb` | BLE (`espp/switch2_pro` 1.6.1) | Switch 2 only |
 
 `src-tauri/build.rs` and app startup verify both images against [`manifest.json`](manifest.json). Before writing to `0x0`, the built-in `espflash` integration detects whether the connected board is an original ESP32 or an ESP32-S3 and rejects other chips.
 
