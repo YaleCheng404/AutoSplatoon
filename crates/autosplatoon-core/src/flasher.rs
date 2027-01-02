@@ -144,9 +144,16 @@ fn connect_flasher<F: FnMut(FlashProgress)>(
         115_200,
     );
 
+    let map_flash_err = |err: espflash::Error, hint: bool| match err {
+        espflash::Error::ChipMismatch(_, found) => FlashError::UnsupportedChip(found),
+        other if hint => FlashError::Flash(format!(
+            "{other}. Hold the BOOT button while clicking Flash and retry."
+        )),
+        other => FlashError::Flash(other.to_string()),
+    };
+
     // Retry auto-reset once on transient connection failures (helps CH340K boards),
     // then try NoReset in case the user is already holding BOOT.
-    let mut last_err = None;
     for attempt in 1..=2 {
         if cancel.load(Ordering::SeqCst) {
             return Err(FlashError::Canceled);
@@ -156,13 +163,9 @@ fn connect_flasher<F: FnMut(FlashProgress)>(
             Err(boxed) => {
                 let (err, returned) = *boxed;
                 match err {
-                    espflash::Error::ChipMismatch(_, found) => {
-                        return Err(FlashError::UnsupportedChip(found));
-                    }
                     espflash::Error::Connection(_) if attempt == 1 => {
                         emit_log(on_progress, 1, "Retrying connection...");
                         connection = returned;
-                        last_err = Some(err);
                     }
                     espflash::Error::Connection(_) => {
                         let no_reset = Connection::new(
@@ -180,26 +183,15 @@ fn connect_flasher<F: FnMut(FlashProgress)>(
                             None,
                             Some(FLASH_BAUD),
                         )
-                        .map_err(|b| match b.0 {
-                            espflash::Error::ChipMismatch(_, found) => {
-                                FlashError::UnsupportedChip(found)
-                            }
-                            other => FlashError::Flash(format!(
-                                "{other}. Hold the BOOT button while clicking Flash and retry."
-                            )),
-                        });
+                        .map_err(|b| map_flash_err(b.0, true));
                     }
-                    other => return Err(FlashError::Flash(other.to_string())),
+                    other => return Err(map_flash_err(other, false)),
                 }
             }
         }
     }
 
-    Err(FlashError::Flash(
-        last_err
-            .map(|e| e.to_string())
-            .unwrap_or_else(|| "Could not connect to board".into()),
-    ))
+    unreachable!("loop returns on attempt 2")
 }
 
 /// Auto-detect classic ESP32 or ESP32-S3 and flash the matching merged image to `0x0` at 230400 baud.

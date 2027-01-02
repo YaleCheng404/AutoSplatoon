@@ -6,7 +6,7 @@
   - Windows: `x86_64-pc-windows-msvc` and Visual Studio Build Tools with C++ desktop components
   - macOS: Xcode Command Line Tools
   - Linux (Debian/Ubuntu): `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libudev-dev libssl-dev libgtk-3-dev pkg-config`
-- Node.js 22 or newer and pnpm
+- Node.js 24 or newer and pnpm
 
 ## Workspace layout
 
@@ -24,6 +24,7 @@ pnpm install
 pnpm typecheck
 pnpm build
 cargo test --workspace
+pnpm perf:check
 pnpm tauri dev
 pnpm tauri build
 ```

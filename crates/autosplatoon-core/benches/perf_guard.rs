@@ -9,19 +9,9 @@ use autosplatoon_protocol::{
     controller_packet, UartSession, UartStep, BTN_A, BTN_B, DPAD_R, DPAD_U, NO_INPUT,
 };
 use sha2::{Digest, Sha256};
-use std::fmt::Write as _;
 use std::hint::black_box;
 use std::path::Path;
 use std::time::Instant;
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut out = String::with_capacity(64);
-    for b in digest {
-        let _ = write!(out, "{b:02x}");
-    }
-    out
-}
 
 fn plan_checksum(plan: &autosplatoon_core::DrawPlan) -> String {
     let mut hasher = Sha256::new();
@@ -35,12 +25,7 @@ fn plan_checksum(plan: &autosplatoon_core::DrawPlan) -> String {
         hasher.update(f.row.to_le_bytes());
         hasher.update(f.column.to_le_bytes());
     }
-    let digest = hasher.finalize();
-    let mut out = String::with_capacity(64);
-    for b in digest {
-        let _ = write!(out, "{b:02x}");
-    }
-    out
+    hex::encode(hasher.finalize())
 }
 
 fn bench_median_us(warmup: usize, samples: usize, mut f: impl FnMut()) -> f64 {
@@ -133,12 +118,12 @@ fn main() {
     );
 
     let checksums = [
-        ("preset.line_art", sha256_hex(&res_line_art.bitmap)),
-        ("preset.ink_xdog", sha256_hex(&res_ink_xdog.bitmap)),
-        ("preset.threshold", sha256_hex(&res_threshold.bitmap)),
-        ("preset.atkinson", sha256_hex(&res_atkinson.bitmap)),
-        ("preset.halftone", sha256_hex(&res_halftone.bitmap)),
-        ("edits.2k", sha256_hex(&edited_bitmap)),
+        ("preset.line_art", hex::encode(Sha256::digest(&res_line_art.bitmap))),
+        ("preset.ink_xdog", hex::encode(Sha256::digest(&res_ink_xdog.bitmap))),
+        ("preset.threshold", hex::encode(Sha256::digest(&res_threshold.bitmap))),
+        ("preset.atkinson", hex::encode(Sha256::digest(&res_atkinson.bitmap))),
+        ("preset.halftone", hex::encode(Sha256::digest(&res_halftone.bitmap))),
+        ("edits.2k", hex::encode(Sha256::digest(&edited_bitmap))),
         ("plan.full", plan_checksum(&plan)),
     ];
 
@@ -242,21 +227,18 @@ fn main() {
     ];
 
     if json_mode {
-        print!("{{\"benchmarks\":{{");
-        for (i, (name, val)) in benchmarks.iter().enumerate() {
-            if i > 0 {
-                print!(",");
-            }
-            print!("\"{name}\":{val:.1}");
-        }
-        print!("}},\"checksums\":{{");
-        for (i, (name, sum)) in checksums.iter().enumerate() {
-            if i > 0 {
-                print!(",");
-            }
-            print!("\"{name}\":\"{sum}\"");
-        }
-        println!("}}}}");
+        let bench_map: serde_json::Map<String, serde_json::Value> = benchmarks
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), serde_json::json!(v)))
+            .collect();
+        let sum_map: serde_json::Map<String, serde_json::Value> = checksums
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), serde_json::json!(v)))
+            .collect();
+        println!(
+            "{}",
+            serde_json::json!({ "benchmarks": bench_map, "checksums": sum_map })
+        );
     } else {
         println!("AutoSplatoon Rust perf_guard (median microseconds)");
         for (name, val) in &benchmarks {

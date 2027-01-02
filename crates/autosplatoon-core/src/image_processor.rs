@@ -286,17 +286,15 @@ impl LoadedImage {
         if bytes.is_empty() {
             return Err(ImageError::EmptyImage);
         }
-        if let Some(pos) = bytes.iter().position(|b| !b.is_ascii_whitespace()) {
-            let head = &bytes[pos..bytes.len().min(pos + 256)];
-            if let Ok(text) = std::str::from_utf8(head) {
-                let lower = text.to_ascii_lowercase();
-                if lower.starts_with("<svg")
-                    || (lower.starts_with("<?xml") && lower.contains("<svg"))
-                {
-                    let rgba = samples::decode_svg_image(bytes)
-                        .map_err(|e| ImageError::Decode(e.to_string()))?;
-                    return Self::from_rgba(rgba);
-                }
+        let trimmed = bytes.trim_ascii_start();
+        if let Ok(text) = std::str::from_utf8(&trimmed[..trimmed.len().min(256)]) {
+            let lower = text.to_ascii_lowercase();
+            if lower.starts_with("<svg")
+                || (lower.starts_with("<?xml") && lower.contains("<svg"))
+            {
+                let rgba = samples::decode_svg_image(bytes)
+                    .map_err(|e| ImageError::Decode(e.to_string()))?;
+                return Self::from_rgba(rgba);
             }
         }
 

@@ -103,14 +103,7 @@ export default function App() {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
+      if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable]")) {
         return;
       }
       const state = useWorkbenchStore.getState();

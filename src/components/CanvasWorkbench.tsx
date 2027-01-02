@@ -70,18 +70,12 @@ export function CanvasWorkbench() {
 
   // Track temporary Spacebar pan mode
   useEffect(() => {
-    const isTypingTarget = (el: EventTarget | null) => {
-      const node = el as HTMLElement | null;
-      return Boolean(
-        node &&
-          (node.tagName === "INPUT" ||
-            node.tagName === "TEXTAREA" ||
-            node.tagName === "SELECT" ||
-            node.isContentEditable),
-      );
-    };
     const onDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !e.repeat && !isTypingTarget(e.target)) {
+      if (
+        e.code === "Space" &&
+        !e.repeat &&
+        !(e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable]")
+      ) {
         e.preventDefault();
         setSpaceDown(true);
       }
