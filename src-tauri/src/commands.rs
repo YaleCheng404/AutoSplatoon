@@ -1,10 +1,11 @@
 use crate::AppState;
 use autosplatoon_core::flasher::{flash_firmware, FlashProgress};
 use autosplatoon_core::{
-    apply_pixel_edits, encode_png, fit_to_canvas, list_serial_ports as core_list_ports,
-    make_draw_plan, process_image, sample_art, sample_metadata, AppSettings,
-    CompositionTransform, LoadedImage, PixelEdit, PlanSummary, ProcessOptions, SerialPortInfo,
-    SerialStateSnapshot,
+    apply_validated_edits, encode_png_canvas, fit_to_canvas, list_serial_ports as core_list_ports,
+    make_draw_plan_canvas, normalize_pixel_edits, process_image, sample_art, sample_metadata,
+    summarize_draw_plan_canvas, AppSettings, CompositionTransform, LoadedImage, PixelEdit,
+    PlanSummary, ProcessOptions, SerialPortInfo, SerialStateSnapshot, MAX_INTERVAL_MS,
+    MIN_INTERVAL_MS,
 };
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
@@ -171,31 +172,36 @@ pub async fn process_composition(
         .clone()
         .ok_or_else(|| "No image loaded".to_string())?;
 
-    let edits_clone = edits.clone();
-    let (base_bitmap, final_bitmap, otsu_threshold, plan) =
+    let normalized_edits = normalize_pixel_edits(&edits);
+    let interval_ms = interval_ms.clamp(MIN_INTERVAL_MS, MAX_INTERVAL_MS);
+    let edits_clone = normalized_edits.clone();
+    let (base_bitmap, final_bitmap, otsu_threshold, plan_summary) =
         tauri::async_runtime::spawn_blocking(move || {
             let result = process_image(&source, transform, &options).map_err(|e| e.to_string())?;
-            let final_bitmap = apply_pixel_edits(&result.bitmap, &edits_clone);
-            let plan = make_draw_plan(
+            let base: Box<[u8; autosplatoon_core::CANVAS_LEN]> = result
+                .bitmap
+                .try_into()
+                .map_err(|_| "Processed bitmap had unexpected length".to_string())?;
+            let final_bitmap = apply_validated_edits(&base, &edits_clone);
+            let plan_summary = summarize_draw_plan_canvas(
                 &final_bitmap,
                 start_row,
                 start_col,
-                interval_ms.clamp(1, 5000),
+                interval_ms,
                 save_when_finished,
             )
             .map_err(|e| e.to_string())?;
-            Ok::<_, String>((result.bitmap, final_bitmap, result.otsu_threshold, plan))
+            Ok::<_, String>((base, final_bitmap, result.otsu_threshold, plan_summary))
         })
         .await
         .map_err(|e| e.to_string())??;
 
-    let plan_summary = plan.summary();
-    let base_bitmap_b64 = BASE64.encode(&base_bitmap);
-    let final_bitmap_b64 = BASE64.encode(&final_bitmap);
+    let base_bitmap_b64 = BASE64.encode(base_bitmap.as_slice());
+    let final_bitmap_b64 = BASE64.encode(final_bitmap.as_slice());
 
     *state.base_bitmap.lock() = Some(base_bitmap);
     *state.final_bitmap.lock() = Some(final_bitmap);
-    *state.last_edits.lock() = edits;
+    *state.last_edits.lock() = normalized_edits;
 
     Ok(ProcessPayload {
         base_bitmap_b64,
@@ -219,25 +225,26 @@ pub fn recompute_plan(
         .lock()
         .clone()
         .ok_or_else(|| "No processed image yet".to_string())?;
+    let interval_ms = interval_ms.clamp(MIN_INTERVAL_MS, MAX_INTERVAL_MS);
 
     let active_edits = match edits {
         Some(list) => {
-            *state.last_edits.lock() = list.clone();
-            list
+            let normalized = normalize_pixel_edits(&list);
+            *state.last_edits.lock() = normalized.clone();
+            normalized
         }
         None => state.last_edits.lock().clone(),
     };
 
-    let final_bitmap = apply_pixel_edits(&base, &active_edits);
-    let plan = make_draw_plan(
+    let final_bitmap = apply_validated_edits(&base, &active_edits);
+    let summary = summarize_draw_plan_canvas(
         &final_bitmap,
         start_row,
         start_col,
-        interval_ms.clamp(1, 5000),
+        interval_ms,
         save_when_finished,
     )
     .map_err(|e| e.to_string())?;
-    let summary = plan.summary();
     *state.final_bitmap.lock() = Some(final_bitmap);
     Ok(summary)
 }
@@ -249,7 +256,7 @@ pub fn export_png(path: String, state: State<'_, AppState>) -> Result<(), String
         .lock()
         .clone()
         .ok_or_else(|| "No image ready to export".to_string())?;
-    let png = encode_png(&bitmap).map_err(|e| e.to_string())?;
+    let png = encode_png_canvas(&bitmap).map_err(|e| e.to_string())?;
     std::fs::write(&path, png).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -308,11 +315,11 @@ pub fn start_drawing(
         .lock()
         .clone()
         .ok_or_else(|| "No processed image available".to_string())?;
-    let plan = make_draw_plan(
+    let plan = make_draw_plan_canvas(
         &bitmap,
         start_row,
         start_col,
-        interval_ms.clamp(20, 500),
+        interval_ms.clamp(MIN_INTERVAL_MS, MAX_INTERVAL_MS),
         save_when_finished,
     )
     .map_err(|e| e.to_string())?;

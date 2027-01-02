@@ -18,9 +18,7 @@ import type {
   SerialStateSnapshot,
 } from "./types";
 
-export function decodeBitmapB64(b64: string): Uint8Array {
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-}
+export { decodeBitmapB64 } from "./canvasHot";
 
 export const api = {
   getSettings: () => invoke<AppSettings>("get_settings"),

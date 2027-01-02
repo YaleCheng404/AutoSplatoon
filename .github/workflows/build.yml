@@ -75,6 +75,10 @@ jobs:
       - name: Run Rust unit & integration tests
         run: cargo test --workspace --locked
 
+      - name: Run performance regression redline (Linux)
+        if: runner.os == 'Linux'
+        run: pnpm perf:check -- --ci
+
       - name: Build Tauri application bundle
         shell: bash
         env:

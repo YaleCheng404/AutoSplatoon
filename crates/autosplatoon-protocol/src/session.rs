@@ -60,9 +60,38 @@ impl UartSession {
         self.buf_len > 0
     }
 
+    fn finish_frame(&mut self, byte: u8, decode: fn(&[u8; 8]) -> ControllerInput) -> UartStep {
+        self.buf[self.buf_len] = byte;
+        self.buf_len += 1;
+        if self.buf_len < 9 {
+            return UartStep::None;
+        }
+
+        let [b0, b1, b2, b3, b4, b5, b6, b7, crc] = self.buf;
+        let payload = [b0, b1, b2, b3, b4, b5, b6, b7];
+        self.buf_len = 0;
+
+        if verify_packet(&self.buf) {
+            UartStep::Input(decode(&payload))
+        } else if crc == CMD_SYNC_START {
+            self.state = SyncState::SyncStart;
+            UartStep::Resynced {
+                reply: RESP_SYNC_START,
+            }
+        } else {
+            UartStep::Reply(RESP_UPDATE_NACK)
+        }
+    }
+
     /// Feed a single incoming byte from UART0 or USB Serial/JTAG.
     pub fn feed_byte(&mut self, byte: u8) -> UartStep {
         match self.state {
+            SyncState::SyncedChocolate => {
+                self.finish_frame(byte, ControllerInput::from_chocolate_frame)
+            }
+            SyncState::SyncedVanilla => {
+                self.finish_frame(byte, ControllerInput::from_vanilla_frame)
+            }
             SyncState::OutOfSync => {
                 if byte == CMD_SYNC_START {
                     self.state = SyncState::SyncStart;
@@ -110,35 +139,6 @@ impl UartSession {
                 } else {
                     self.state = SyncState::OutOfSync;
                     UartStep::None
-                }
-            }
-            SyncState::SyncedChocolate | SyncState::SyncedVanilla => {
-                self.buf[self.buf_len] = byte;
-                self.buf_len += 1;
-                if self.buf_len < 9 {
-                    return UartStep::None;
-                }
-
-                let frame = self.buf;
-                self.buf_len = 0;
-
-                if verify_packet(&frame) {
-                    let payload: &[u8; 8] = frame[..8].try_into().unwrap();
-                    let input = match self.state {
-                        SyncState::SyncedChocolate => {
-                            ControllerInput::from_chocolate_frame(payload)
-                        }
-                        SyncState::SyncedVanilla => ControllerInput::from_vanilla_frame(payload),
-                        _ => unreachable!(),
-                    };
-                    UartStep::Input(input)
-                } else if frame[8] == CMD_SYNC_START || frame.iter().all(|&b| b == CMD_SYNC_START) {
-                    self.state = SyncState::SyncStart;
-                    UartStep::Resynced {
-                        reply: RESP_SYNC_START,
-                    }
-                } else {
-                    UartStep::Reply(RESP_UPDATE_NACK)
                 }
             }
         }

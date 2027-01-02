@@ -24,6 +24,8 @@ pub enum LanguagePreference {
     En,
 }
 
+pub const MIN_INTERVAL_MS: u32 = 20;
+pub const MAX_INTERVAL_MS: u32 = 500;
 pub const DEFAULT_INTERVAL_MS: u32 = 40;
 const LEGACY_DEFAULT_INTERVAL_MS: u32 = 70;
 const CURRENT_SETTINGS_VERSION: u32 = 2;
@@ -74,7 +76,7 @@ impl AppSettings {
             }
             s.settings_version = CURRENT_SETTINGS_VERSION;
         }
-        s.interval_ms = s.interval_ms.clamp(20, 500);
+        s.interval_ms = s.interval_ms.clamp(MIN_INTERVAL_MS, MAX_INTERVAL_MS);
         if needs_migration {
             let _ = s.save(path);
         }
@@ -87,7 +89,7 @@ impl AppSettings {
         }
         let mut normalized = self.clone();
         normalized.settings_version = CURRENT_SETTINGS_VERSION;
-        normalized.interval_ms = normalized.interval_ms.clamp(20, 500);
+        normalized.interval_ms = normalized.interval_ms.clamp(MIN_INTERVAL_MS, MAX_INTERVAL_MS);
         let data = serde_json::to_string_pretty(&normalized).map_err(|e| e.to_string())?;
         fs::write(path, data).map_err(|e| e.to_string())
     }

@@ -162,16 +162,20 @@ impl ControllerInput {
         let b1 = frame[1];
         let hat = frame[2];
 
-        let (dpad_up, dpad_down, dpad_left, dpad_right) = match hat {
-            HAT_UP => (true, false, false, false),
-            HAT_UP_RIGHT => (true, false, false, true),
-            HAT_RIGHT => (false, false, false, true),
-            HAT_DOWN_RIGHT => (false, true, false, true),
-            HAT_DOWN => (false, true, false, false),
-            HAT_DOWN_LEFT => (false, true, true, false),
-            HAT_LEFT => (false, false, true, false),
-            HAT_UP_LEFT => (true, false, true, false),
-            _ => (false, false, false, false),
+        const HAT_DPAD: [(bool, bool, bool, bool); 8] = [
+            (true, false, false, false),  // HAT_UP
+            (true, false, false, true),   // HAT_UP_RIGHT
+            (false, false, false, true),  // HAT_RIGHT
+            (false, true, false, true),   // HAT_DOWN_RIGHT
+            (false, true, false, false),  // HAT_DOWN
+            (false, true, true, false),   // HAT_DOWN_LEFT
+            (false, false, true, false),  // HAT_LEFT
+            (true, false, true, false),   // HAT_UP_LEFT
+        ];
+        let (dpad_up, dpad_down, dpad_left, dpad_right) = if (hat as usize) < HAT_DPAD.len() {
+            HAT_DPAD[hat as usize]
+        } else {
+            (false, false, false, false)
         };
 
         Self {

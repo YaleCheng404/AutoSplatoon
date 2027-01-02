@@ -207,6 +207,130 @@ impl<F: FnMut(PlayerEvent)> PlayerWorker<F> {
         }
         false
     }
+
+    fn run_active_playback(&mut self, rx: &mpsc::Receiver<Command>, sleeper: &spin_sleep::SpinSleeper) -> bool {
+        let Some(active_plan) = self.plan.take() else {
+            self.running = false;
+            self.sync_status();
+            return false;
+        };
+        let total_frames = active_plan.frames.len();
+        let mut next_deadline = self.next_deadline.unwrap_or_else(Instant::now);
+        let mut restore_plan = true;
+        let mut shutdown = false;
+
+        loop {
+            let now = Instant::now();
+            if next_deadline > now {
+                let remaining = next_deadline - now;
+                if remaining > Duration::from_millis(3) {
+                    match rx.recv_timeout(remaining - Duration::from_millis(2)) {
+                        Ok(cmd) => {
+                            let is_start = matches!(cmd, Command::Start(_));
+                            if is_start {
+                                restore_plan = false;
+                            }
+                            if self.handle_cmd(cmd) {
+                                restore_plan = false;
+                                shutdown = true;
+                                break;
+                            }
+                            if !self.running || self.paused || is_start {
+                                break;
+                            }
+                            continue;
+                        }
+                        Err(RecvTimeoutError::Disconnected) => {
+                            restore_plan = false;
+                            shutdown = true;
+                            break;
+                        }
+                        Err(RecvTimeoutError::Timeout) => continue,
+                    }
+                }
+                sleeper.sleep(remaining);
+            }
+
+            if let Ok(cmd) = rx.try_recv() {
+                let mut exit = false;
+                let mut first = Some(cmd);
+                while let Some(c) = first.take().or_else(|| rx.try_recv().ok()) {
+                    let is_start = matches!(c, Command::Start(_));
+                    if is_start {
+                        restore_plan = false;
+                    }
+                    if self.handle_cmd(c) {
+                        restore_plan = false;
+                        shutdown = true;
+                        exit = true;
+                        break;
+                    }
+                    if is_start {
+                        exit = true;
+                        break;
+                    }
+                }
+                if exit || !self.running || self.paused {
+                    break;
+                }
+            }
+
+            if self.current_index >= total_frames {
+                let total_elapsed = self.elapsed_ms();
+                self.running = false;
+                self.paused = false;
+                self.next_deadline = None;
+                restore_plan = false;
+                self.sync_status();
+                (self.emit)(PlayerEvent::SendAction(input::NO_INPUT));
+                (self.emit)(PlayerEvent::Finished {
+                    elapsed_ms: total_elapsed,
+                });
+                break;
+            }
+
+            let fire_time = Instant::now();
+            if self.skip_next_overrun_check {
+                self.skip_next_overrun_check = false;
+            } else {
+                let late_by_ms = fire_time.saturating_duration_since(next_deadline).as_millis() as u64;
+                if late_by_ms > OVERRUN_THRESHOLD_MS {
+                    self.paused = true;
+                    self.skip_next_overrun_check = true;
+                    self.next_deadline = None;
+                    self.accumulated_active += self.segment_started.elapsed();
+                    self.sync_status();
+                    (self.emit)(PlayerEvent::SendAction(input::NO_INPUT));
+                    (self.emit)(PlayerEvent::TimingOverrun {
+                        current_frame: self.current_index,
+                        late_by_ms,
+                    });
+                    break;
+                }
+            }
+
+            let frame = active_plan.frames[self.current_index];
+            self.current_index += 1;
+            self.sync_status();
+
+            let elapsed_ms = self.elapsed_ms();
+            (self.emit)(PlayerEvent::SendAction(frame.action));
+            (self.emit)(PlayerEvent::Progress {
+                current_frame: self.current_index,
+                total_frames,
+                row: frame.row,
+                column: frame.column,
+                elapsed_ms,
+            });
+            next_deadline = fire_time + Duration::from_millis(u64::from(frame.duration_ms));
+            self.next_deadline = Some(next_deadline);
+        }
+
+        if restore_plan && self.plan.is_none() && (self.running || self.paused) {
+            self.plan = Some(active_plan);
+        }
+        shutdown
+    }
 }
 
 fn run_loop<F: FnMut(PlayerEvent) + Send + 'static>(
@@ -243,93 +367,9 @@ fn run_loop<F: FnMut(PlayerEvent) + Send + 'static>(
                 Err(_) => break,
             }
         }
-
-        let Some(deadline) = w.next_deadline else {
-            continue;
-        };
-        let now = Instant::now();
-        if deadline > now {
-            let remaining = deadline - now;
-            if remaining > Duration::from_millis(3) {
-                match rx.recv_timeout(remaining - Duration::from_millis(2)) {
-                    Ok(cmd) => {
-                        if w.handle_cmd(cmd) {
-                            break;
-                        }
-                        continue;
-                    }
-                    Err(RecvTimeoutError::Disconnected) => break,
-                    Err(RecvTimeoutError::Timeout) => continue,
-                }
-            }
-            sleeper.sleep(remaining);
-        }
-
-        if w.drain_cmds(&rx) {
+        if w.run_active_playback(&rx, &sleeper) {
             break;
         }
-        if !w.running || w.paused {
-            continue;
-        }
-
-        let Some(active_plan) = w.plan.as_ref() else {
-            w.running = false;
-            w.sync_status();
-            continue;
-        };
-        if w.current_index >= active_plan.frames.len() {
-            let total_elapsed = w.elapsed_ms();
-            w.running = false;
-            w.paused = false;
-            w.plan = None;
-            w.next_deadline = None;
-            w.sync_status();
-            (w.emit)(PlayerEvent::SendAction(input::NO_INPUT));
-            (w.emit)(PlayerEvent::Finished {
-                elapsed_ms: total_elapsed,
-            });
-            continue;
-        }
-
-        let fire_time = Instant::now();
-        if w.current_index > 0 {
-            if w.skip_next_overrun_check {
-                w.skip_next_overrun_check = false;
-            } else if let Some(expected) = w.next_deadline {
-                let late_by_ms = fire_time.saturating_duration_since(expected).as_millis() as u64;
-                if late_by_ms > OVERRUN_THRESHOLD_MS {
-                    w.paused = true;
-                    w.skip_next_overrun_check = true;
-                    w.next_deadline = None;
-                    w.accumulated_active += w.segment_started.elapsed();
-                    w.sync_status();
-                    (w.emit)(PlayerEvent::SendAction(input::NO_INPUT));
-                    (w.emit)(PlayerEvent::TimingOverrun {
-                        current_frame: w.current_index,
-                        late_by_ms,
-                    });
-                    continue;
-                }
-            }
-        } else {
-            w.skip_next_overrun_check = false;
-        }
-
-        let frame = active_plan.frames[w.current_index];
-        let total_frames = active_plan.frames.len();
-        w.current_index += 1;
-        w.sync_status();
-
-        let elapsed_ms = w.elapsed_ms();
-        (w.emit)(PlayerEvent::SendAction(frame.action));
-        (w.emit)(PlayerEvent::Progress {
-            current_frame: w.current_index,
-            total_frames,
-            row: frame.row,
-            column: frame.column,
-            elapsed_ms,
-        });
-        w.next_deadline = Some(fire_time + Duration::from_millis(u64::from(frame.duration_ms)));
     }
 }
 

@@ -201,23 +201,17 @@ impl ProtocolState {
     }
 
     fn process_ready_bytes(&mut self, bytes: &[u8], now: Instant) -> ProtocolStep {
-        let mut became_active = false;
-        for &b in bytes {
-            if b == 0x90 {
-                self.last_hid_report = Some(now);
-                if !self.hid_active {
-                    self.hid_active = true;
-                    became_active = true;
-                }
-            } else if b == 0x92 {
-                return ProtocolStep::RejectPacket;
+        if bytes.contains(&0x92) {
+            return ProtocolStep::RejectPacket;
+        }
+        if bytes.contains(&0x90) {
+            self.last_hid_report = Some(now);
+            if !self.hid_active {
+                self.hid_active = true;
+                return ProtocolStep::HidChanged(true);
             }
         }
-        if became_active {
-            ProtocolStep::HidChanged(true)
-        } else {
-            ProtocolStep::None
-        }
+        ProtocolStep::None
     }
 
     /// Check whether periodic 0x90 HID reports have timed out (> 5000 ms after first report).
@@ -548,13 +542,19 @@ fn serial_worker<F: FnMut(SerialEvent) + Send + 'static>(
     let mut read_buf = [0u8; 256];
 
     loop {
-        let wait_timeout = if w.port.is_some() {
-            Duration::from_millis(10)
-        } else {
-            Duration::from_millis(200)
-        };
+        if w.port.is_none() {
+            match rx.recv() {
+                Ok(cmd) => {
+                    if w.handle_command(cmd) {
+                        break;
+                    }
+                    continue;
+                }
+                Err(_) => break,
+            }
+        }
 
-        match rx.recv_timeout(wait_timeout) {
+        match rx.recv_timeout(Duration::from_millis(10)) {
             Ok(cmd) => {
                 if w.handle_command(cmd) {
                     break;
@@ -573,6 +573,56 @@ fn serial_worker<F: FnMut(SerialEvent) + Send + 'static>(
         }
 
         let now = Instant::now();
+
+        if w.proto.ready {
+            if let Some(p) = w.port.as_mut() {
+                match p.read(&mut read_buf) {
+                    Ok(n) if n > 0 => match w.proto.process_ready_bytes(&read_buf[..n], now) {
+                        ProtocolStep::HidChanged(active) => {
+                            w.push_state(SerialStateSnapshot {
+                                connecting: false,
+                                ready: true,
+                                hid_active: active,
+                                reset_unavailable: w.proto.reset_unavailable,
+                                status_code: if active { "hid_active" } else { "waiting_pair" }.into(),
+                                status_detail: None,
+                                error: None,
+                            });
+                        }
+                        ProtocolStep::RejectPacket => {
+                            w.fail("packet_rejected", None);
+                            continue;
+                        }
+                        _ => {}
+                    },
+                    Ok(_) => {}
+                    Err(ref e) if e.kind() == io::ErrorKind::TimedOut => {}
+                    Err(e) => {
+                        w.fail("serial_error", Some(e.to_string()));
+                        continue;
+                    }
+                }
+            }
+
+            if now.saturating_duration_since(last_hid_check)
+                >= Duration::from_millis(HID_CHECK_INTERVAL_MS)
+            {
+                last_hid_check = now;
+                if w.proto.check_hid_watchdog(now) {
+                    w.push_state(SerialStateSnapshot {
+                        connecting: false,
+                        ready: true,
+                        hid_active: false,
+                        reset_unavailable: w.proto.reset_unavailable,
+                        status_code: "hid_lost".into(),
+                        status_detail: None,
+                        error: None,
+                    });
+                    (w.emit)(SerialEvent::HidLost);
+                }
+            }
+            continue;
+        }
 
         if let Some(deadline) = w.reset_deadline {
             if now >= deadline {

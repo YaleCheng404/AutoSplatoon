@@ -1,0 +1,71 @@
+{
+  "unit": "us",
+  "localTolerancePct": 20,
+  "checksums": {
+    "preset.line_art": "b53901f6f41f005383d6fea51c423fd21dc3dee646c55eebdedbe6e78d25e97e",
+    "preset.ink_xdog": "588fa7069a5fbd64d7a6e3b7a2b3c9203c6321e58054f1f5de8a44255b36c0c2",
+    "preset.threshold": "2484ae0ba0a1624eb175b405764a08fd471c1175dcb5ba21b1eb3323dfe15e29",
+    "preset.atkinson": "7dd4f1620cb681d42a87e0721ca7b35445124463329014c80e4149839d6bfc25",
+    "preset.halftone": "be97747a5e8acb1d3c26fd679c35e4d096e90067cc02c8b8445dee5b71f90de2",
+    "edits.2k": "32ee136d6c2b49e6fe9919c2a22f6f78ed5bc08037273586997312183d3a7494",
+    "plan.full": "72617357bfe4914d9f26088cd1aec1d6f33a6ce2634c66356779d1cc4cb25677"
+  },
+  "metrics": {
+    "rust.image.line_art": {
+      "localBaseline": 24173.8,
+      "ciMax": 72521
+    },
+    "rust.image.ink_xdog": {
+      "localBaseline": 23538.6,
+      "ciMax": 70616
+    },
+    "rust.image.threshold": {
+      "localBaseline": 24616.3,
+      "ciMax": 73849
+    },
+    "rust.image.atkinson": {
+      "localBaseline": 19103.8,
+      "ciMax": 57311
+    },
+    "rust.image.halftone": {
+      "localBaseline": 19126.5,
+      "ciMax": 57380
+    },
+    "rust.image.apply_edits_2k": {
+      "localBaseline": 207.9,
+      "ciMax": 624
+    },
+    "rust.planner.summarize_full": {
+      "localBaseline": 1148.6,
+      "ciMax": 3446
+    },
+    "rust.planner.make_plan_full": {
+      "localBaseline": 1971.2,
+      "ciMax": 5914
+    },
+    "rust.protocol.packet_roundtrip_100k": {
+      "localBaseline": 7805.6,
+      "ciMax": 23417
+    },
+    "rust.serial.ready_stream_100k": {
+      "localBaseline": 13,
+      "ciMax": 500
+    },
+    "node.frontend.decode_b64_100x": {
+      "localBaseline": 8656.6,
+      "ciMax": 25970
+    },
+    "node.frontend.merge_edits_500x": {
+      "localBaseline": 7978.8,
+      "ciMax": 23936
+    },
+    "node.frontend.render_rgba_100x": {
+      "localBaseline": 3919.4,
+      "ciMax": 11758
+    },
+    "node.frontend.stroke_line_500x": {
+      "localBaseline": 4031.8,
+      "ciMax": 12095
+    }
+  }
+}

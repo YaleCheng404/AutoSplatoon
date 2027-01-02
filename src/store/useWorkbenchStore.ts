@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { mergeEditsMap } from "../lib/canvasHot";
 import { api, decodeBitmapB64 } from "../lib/tauri";
 import {
   CANVAS_WIDTH,
@@ -33,15 +34,6 @@ const DEFAULT_OPTIONS: ProcessOptions = {
   sharpen: 0,
   invert: false,
 };
-
-function mergeEditsMap(base: Uint8Array | null, map: Map<number, 0 | 255>): Uint8Array | null {
-  if (!base) return null;
-  const out = new Uint8Array(base);
-  map.forEach((val, idx) => {
-    out[idx] = val;
-  });
-  return out;
-}
 
 function mapToPixelEdits(map: Map<number, 0 | 255>): PixelEdit[] {
   const out: PixelEdit[] = [];

@@ -1,8 +1,8 @@
 mod commands;
 
 use autosplatoon_core::{
-    verified_firmware, ActionQueuePlayer, AppSettings, LoadedImage, PixelEdit, PlayerEvent,
-    SerialController, SerialEvent,
+    verified_firmware, ActionQueuePlayer, AppSettings, LoadedImage, PlayerEvent,
+    SerialController, SerialEvent, ValidatedPixelEdit, CANVAS_LEN,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -34,9 +34,9 @@ pub struct AppState {
     pub settings_path: PathBuf,
     pub settings: Mutex<AppSettings>,
     pub source_image: Mutex<Option<LoadedImage>>,
-    pub base_bitmap: Mutex<Option<Vec<u8>>>,
-    pub final_bitmap: Mutex<Option<Vec<u8>>>,
-    pub last_edits: Mutex<Vec<PixelEdit>>,
+    pub base_bitmap: Mutex<Option<Box<[u8; CANVAS_LEN]>>>,
+    pub final_bitmap: Mutex<Option<Box<[u8; CANVAS_LEN]>>>,
+    pub last_edits: Mutex<Vec<ValidatedPixelEdit>>,
     pub serial: Arc<SerialController>,
     pub player: Arc<ActionQueuePlayer>,
     pub flash_cancel: Mutex<Option<Arc<AtomicBool>>>,

@@ -8,6 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "perf:check": "node scripts/perf_check.mjs",
+    "perf:update": "node scripts/perf_check.mjs --update-baseline",
     "tauri": "tauri"
   },
   "dependencies": {

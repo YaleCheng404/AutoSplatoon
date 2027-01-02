@@ -25,8 +25,8 @@ pub struct SubcommandOutcome {
     pub host_stopped: bool,
 }
 
-/// Fill the standard 11-byte header shared by input reports `0x30` and `0x21`.
-fn fill_standard_header(dst: &mut [u8], timer: u8, input: &ControllerInput) {
+/// Encode the standard 11-byte header shared by input reports `0x30` and `0x21`.
+fn encode_standard_header(timer: u8, input: &ControllerInput) -> [u8; 11] {
     let but1 = u8::from(input.y)
         | (u8::from(input.x) << 1)
         | (u8::from(input.b) << 2)
@@ -60,37 +60,37 @@ fn fill_standard_header(dst: &mut [u8], timer: u8, input: &ControllerInput) {
         255u8.wrapping_sub(input.ry)
     };
 
-    dst[0] = timer;
-    dst[1] = 0x8e;
-    dst[2] = but1;
-    dst[3] = but2;
-    dst[4] = but3;
-    dst[5] = (input.lx << 4) & 0xf0;
-    dst[6] = (input.lx & 0xf0) >> 4;
-    dst[7] = ly;
-    dst[8] = (input.rx << 4) & 0xf0;
-    dst[9] = (input.rx & 0xf0) >> 4;
-    dst[10] = ry;
+    [
+        timer,
+        0x8e,
+        but1,
+        but2,
+        but3,
+        (input.lx << 4) & 0xf0,
+        (input.lx & 0xf0) >> 4,
+        ly,
+        (input.rx << 4) & 0xf0,
+        (input.rx & 0xf0) >> 4,
+        ry,
+    ]
 }
 
 /// Encode a 48-byte Pro Controller input report (Report ID `0x30`).
 pub fn encode_input_report_30(timer: u8, input: &ControllerInput) -> [u8; 48] {
     let mut report = [0u8; 48];
-    fill_standard_header(&mut report, timer, input);
+    report[..11].copy_from_slice(&encode_standard_header(timer, input));
     report[11] = 0x80;
     report
 }
 
 /// Encode the 11-byte neutral keepalive report (Report ID `0x30`).
 pub fn encode_dummy_report_30(timer: u8) -> [u8; 11] {
-    let mut report = [0u8; 11];
-    fill_standard_header(&mut report, timer, &ControllerInput::neutral());
-    report
+    encode_standard_header(timer, &ControllerInput::neutral())
 }
 
 fn base_reply_21(timer: u8, input: &ControllerInput, ack: u8, subcmd: u8) -> [u8; 48] {
     let mut r = [0u8; 48];
-    fill_standard_header(&mut r, timer, input);
+    r[..11].copy_from_slice(&encode_standard_header(timer, input));
     r[11] = 0x00;
     r[12] = ack;
     r[13] = subcmd;

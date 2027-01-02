@@ -14,6 +14,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { useWorkbenchStore, type TouchupTool, type ViewMode } from "../store/useWorkbenchStore";
+import { renderBitmapToRgba, strokeLinePixels, type StrokePixel } from "../lib/canvasHot";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "../lib/types";
 import { formatText, getDict, resolveLanguage } from "../i18n";
 
@@ -60,8 +61,9 @@ export function CanvasWorkbench() {
   const [isPanning, setIsPanning] = useState(false);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previewImageDataRef = useRef<ImageData | null>(null);
   const previewScrollRef = useRef<HTMLDivElement>(null);
-  const strokeRef = useRef<Map<number, { idx: number; prev: 0 | 255 | null; next: 0 | 255 | null }> | null>(null);
+  const strokeRef = useRef<Map<number, StrokePixel> | null>(null);
   const strokeToolRef = useRef<TouchupTool>("pen");
   const lastPixelRef = useRef<{ x: number; y: number } | null>(null);
   const panRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
@@ -104,76 +106,26 @@ export function CanvasWorkbench() {
     if (!canvas || !finalBitmap) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const imgData = ctx.createImageData(CANVAS_WIDTH, CANVAS_HEIGHT);
-    const data = imgData.data;
-    for (let i = 0; i < finalBitmap.length; i++) {
-      const v = finalBitmap[i];
-      const o = i * 4;
-      data[o] = v;
-      data[o + 1] = v;
-      data[o + 2] = v;
-      data[o + 3] = 255;
+    let imgData = previewImageDataRef.current;
+    if (!imgData || imgData.width !== CANVAS_WIDTH || imgData.height !== CANVAS_HEIGHT) {
+      imgData = ctx.createImageData(CANVAS_WIDTH, CANVAS_HEIGHT);
+      previewImageDataRef.current = imgData;
     }
+    renderBitmapToRgba(finalBitmap, imgData.data);
     ctx.putImageData(imgData, 0, 0);
   }, [finalBitmap, viewMode, splitOrientation]);
 
-  const paintPixel = useCallback(
-    (x: number, y: number, tool: TouchupTool) => {
-      if (x < 0 || x >= CANVAS_WIDTH || y < 0 || y >= CANVAS_HEIGHT) return;
+  const applyStroke = useCallback(
+    (x0: number, y0: number, x1: number, y1: number, tool: TouchupTool) => {
       if (tool === "hand" || !finalBitmap) return;
-      const value: 0 | 255 = tool === "pen" ? 0 : 255;
-      const idx = y * CANVAS_WIDTH + x;
       const stroke = strokeRef.current;
       if (!stroke) return;
-
-      const prevOverride = editMap.has(idx) ? editMap.get(idx)! : null;
-      const currentPixel = stroke.has(idx) ? stroke.get(idx)!.next : finalBitmap[idx];
-      if (currentPixel === value) return;
-
-      if (!stroke.has(idx)) {
-        stroke.set(idx, { idx, prev: prevOverride, next: value });
-      } else {
-        stroke.get(idx)!.next = value;
-      }
-
-      const canvas = previewCanvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.fillStyle = value === 0 ? "#000000" : "#FFFFFF";
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
-      setHoverPx({ x, y, value });
+      const value: 0 | 255 = tool === "pen" ? 0 : 255;
+      const ctx = previewCanvasRef.current?.getContext("2d") ?? null;
+      const last = strokeLinePixels(x0, y0, x1, y1, value, finalBitmap, editMap, stroke, ctx);
+      if (last) setHoverPx(last);
     },
     [editMap, finalBitmap],
-  );
-
-  // Bresenham continuous stroke
-  const paintLine = useCallback(
-    (x0: number, y0: number, x1: number, y1: number, tool: TouchupTool) => {
-      let cx = x0;
-      let cy = y0;
-      const dx = Math.abs(x1 - x0);
-      const dy = Math.abs(y1 - y0);
-      const sx = x0 < x1 ? 1 : -1;
-      const sy = y0 < y1 ? 1 : -1;
-      let err = dx - dy;
-      for (;;) {
-        paintPixel(cx, cy, tool);
-        if (cx === x1 && cy === y1) break;
-        const e2 = 2 * err;
-        if (e2 > -dy) {
-          err -= dy;
-          cx += sx;
-        }
-        if (e2 < dx) {
-          err += dx;
-          cy += sy;
-        }
-      }
-    },
-    [paintPixel],
   );
 
   const clientToPixel = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -218,7 +170,7 @@ export function CanvasWorkbench() {
     strokeRef.current = new Map();
     const pt = clientToPixel(e);
     lastPixelRef.current = pt;
-    paintPixel(pt.x, pt.y, tool);
+    applyStroke(pt.x, pt.y, pt.x, pt.y, tool);
   };
 
   const handlePreviewMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -235,7 +187,7 @@ export function CanvasWorkbench() {
 
     if (!strokeRef.current || isDrawing) return;
     const prev = lastPixelRef.current ?? pt;
-    paintLine(prev.x, prev.y, pt.x, pt.y, strokeToolRef.current);
+    applyStroke(prev.x, prev.y, pt.x, pt.y, strokeToolRef.current);
     lastPixelRef.current = pt;
   };
 
