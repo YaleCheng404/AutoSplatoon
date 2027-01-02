@@ -10,17 +10,17 @@ AutoSplatoon 可以把图片转成 320 × 120 黑白斯普拉遁广场涂鸦，�
 
 ## 下载
 
-**v2.1.0** · [GitHub 官方发行页](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
+**v2.1.1** · [GitHub 官方发行页](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
 
 | 系统 | 下载 | 使用条件 |
 | --- | --- | --- |
-| Windows | [安装包 (NSIS)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon_2.1.0_x64-setup.exe) · [便携 ZIP](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon-2.1.0-Windows-x64.zip) | Windows 10/11 x64。ZIP 包需完整解压后再运行。 |
-| macOS | [DMG](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon_2.1.0_aarch64.dmg) | macOS 14.0 或更新版本，Apple Silicon |
-| Linux | [AppImage](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon_2.1.0_amd64.AppImage) · [压缩包 (.tar.gz)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon-2.1.0-linux-x64.tar.gz) | x64 |
+| Windows | [安装包 (NSIS)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon_2.1.1_x64-setup.exe) · [便携 ZIP](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon-2.1.1-Windows-x64.zip) | Windows 10/11 x64。ZIP 包需完整解压后再运行。 |
+| macOS | [DMG](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon_2.1.1_aarch64.dmg) | macOS 14.0 或更新版本，Apple Silicon |
+| Linux | [AppImage](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon_2.1.1_amd64.AppImage) · [压缩包 (.tar.gz)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon-2.1.1-linux-x64.tar.gz) | x64 |
 
-[SHA-256 校验清单](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/SHA256SUMS.txt) · [v2.1.0 更新说明（英文）](docs/release-notes/v2.1.0.md)
+[SHA-256 校验清单](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/SHA256SUMS.txt) · [v2.1.1 更新说明（英文）](docs/release-notes/v2.1.1.md)
 
-软件自带 `espflash` 烧录器，内置校验过的传统 ESP32（经典蓝牙，支持 Switch 1 和 2）与 ESP32-S3（BLE，仅支持 Switch 2）两套 Rust 固件。Linux 没有 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.1.0_amd64.AppImage`，也可以直接解压 `.tar.gz` 运行。
+软件自带 `espflash` 烧录器，内置校验过的传统 ESP32（经典蓝牙，支持 Switch 1 和 2）与 ESP32-S3（BLE，仅支持 Switch 2）两套 Rust 固件。Linux 没有 FUSE 时，可运行 `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.1.1_amd64.AppImage`，也可以直接解压 `.tar.gz` 运行。
 
 ## 准备图片
 

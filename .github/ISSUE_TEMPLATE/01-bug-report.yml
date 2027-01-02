@@ -11,7 +11,7 @@ body:
     attributes:
       label: AutoSplatoon version
       description: Enter the release version or the commit for a local build.
-      placeholder: e.g. v2.1.0
+      placeholder: e.g. v2.1.1
     validations:
       required: true
   - type: input

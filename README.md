@@ -10,17 +10,17 @@ AutoSplatoon converts images into 320 × 120 black-and-white Splatoon plaza post
 
 ## Download
 
-**v2.1.0** · [GitHub Releases](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
+**v2.1.1** · [GitHub Releases](https://github.com/YaleCheng404/AutoSplatoon/releases/latest)
 
 | Platform | Download | Requirements |
 | --- | --- | --- |
-| Windows | [Installer (NSIS)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon_2.1.0_x64-setup.exe) · [Portable ZIP](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon-2.1.0-Windows-x64.zip) | Windows 10 or 11, x64. Extract the full ZIP before launching. |
-| macOS | [DMG](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon_2.1.0_aarch64.dmg) | macOS 14.0 or later, Apple Silicon |
-| Linux | [AppImage](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon_2.1.0_amd64.AppImage) · [Archive (.tar.gz)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/AutoSplatoon-2.1.0-linux-x64.tar.gz) | x64 |
+| Windows | [Installer (NSIS)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon_2.1.1_x64-setup.exe) · [Portable ZIP](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon-2.1.1-Windows-x64.zip) | Windows 10 or 11, x64. Extract the full ZIP before launching. |
+| macOS | [DMG](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon_2.1.1_aarch64.dmg) | macOS 14.0 or later, Apple Silicon |
+| Linux | [AppImage](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon_2.1.1_amd64.AppImage) · [Archive (.tar.gz)](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/AutoSplatoon-2.1.1-linux-x64.tar.gz) | x64 |
 
-[SHA-256 checksums](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.0/SHA256SUMS.txt) · [Release notes](docs/release-notes/v2.1.0.md)
+[SHA-256 checksums](https://github.com/YaleCheng404/AutoSplatoon/releases/download/v2.1.1/SHA256SUMS.txt) · [Release notes](docs/release-notes/v2.1.1.md)
 
-AutoSplatoon ships with a built-in `espflash` flasher and verified Rust firmware for both classic ESP32 (Bluetooth Classic, Switch 1 and 2) and ESP32-S3 (BLE, Switch 2). On Linux without FUSE, run `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.1.0_amd64.AppImage` or extract the `.tar.gz` archive.
+AutoSplatoon ships with a built-in `espflash` flasher and verified Rust firmware for both classic ESP32 (Bluetooth Classic, Switch 1 and 2) and ESP32-S3 (BLE, Switch 2). On Linux without FUSE, run `APPIMAGE_EXTRACT_AND_RUN=1 ./AutoSplatoon_2.1.1_amd64.AppImage` or extract the `.tar.gz` archive.
 
 ## Prepare an image
 
