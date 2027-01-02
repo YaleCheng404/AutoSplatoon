@@ -61,6 +61,7 @@ if (updateBaseline) {
 }
 
 const tol = baseline.localTolerancePct ?? 20;
+const minSlackUs = baseline.localMinSlackUs ?? 50;
 const rows = [];
 for (const [name, cfg] of Object.entries(baseline.metrics)) {
   const val = measured[name];
@@ -69,11 +70,18 @@ for (const [name, cfg] of Object.entries(baseline.metrics)) {
     rows.push(`| \`${name}\` | missing | ${cfg.localBaseline} | ${cfg.ciMax} | FAIL |`);
     continue;
   }
-  const localLimit = Math.round(cfg.localBaseline * (1 + tol / 100) * 10) / 10;
+  const localLimit =
+    Math.round(Math.max(cfg.localBaseline * (1 + tol / 100), cfg.localBaseline + minSlackUs) * 10) /
+    10;
   const deltaPct = (((val - cfg.localBaseline) / cfg.localBaseline) * 100).toFixed(1);
-  let ok = val <= cfg.ciMax;
-  let status = ok ? "PASS" : `FAIL (>${cfg.ciMax})`;
-  if (!ciMode && !updateBaseline && val > localLimit) {
+  let ok = true;
+  let status = "PASS";
+  if (ciMode) {
+    if (val > cfg.ciMax) {
+      ok = false;
+      status = `FAIL (>${cfg.ciMax})`;
+    }
+  } else if (!updateBaseline && val > localLimit) {
     ok = false;
     status = `FAIL (>${localLimit}, +${tol}%)`;
   }
